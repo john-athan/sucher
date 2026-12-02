@@ -16,10 +16,10 @@ dependency graph is listed in `THIRD_PARTY.md`.
 
 | License | Crates |
 | --- | --- |
-| MIT License | 352 |
+| MIT License | 351 |
 | BSD 3-Clause "New" or "Revised" License | 13 |
 | Apache License 2.0 | 7 |
-| BSD 2-Clause "Simplified" License | 5 |
+| BSD 2-Clause "Simplified" License | 6 |
 | Unicode License v3 | 5 |
 | zlib License | 3 |
 | MIT No Attribution | 2 |
@@ -1132,6 +1132,43 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ```
 
+### BSD 2-Clause "Simplified" License
+
+Used by `zstd-sys 2.2.0+zstd.1.6.0`
+
+```
+The decoders for legacy formats, in zstd/lib/legacy/, include code under the
+2-clause BSD license:
+
+BSD 2-Clause License
+
+Copyright (C) 2013-2016, Yann Collet.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+```
+
 ### BSD 3-Clause "New" or "Revised" License
 
 Used by `encoding_rs 0.8.44`
@@ -1270,7 +1307,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### BSD 3-Clause "New" or "Revised" License
 
-Used by `zstd-safe 8.2.0`, `zstd-sys 2.1.2+zstd.1.5.7`, `zstd 0.14.3`
+Used by `zstd-safe 8.4.0`, `zstd-sys 2.2.0+zstd.1.6.0`, `zstd 0.14.5`
 
 ```
 BSD 3-Clause License
@@ -1306,7 +1343,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### BSD 3-Clause "New" or "Revised" License
 
-Used by `zstd-sys 2.1.2+zstd.1.5.7`
+Used by `zstd-sys 2.2.0+zstd.1.6.0`
 
 ```
 BSD License
@@ -1469,7 +1506,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### BSD 3-Clause "New" or "Revised" License
 
-Used by `zstd-sys 2.1.2+zstd.1.5.7`
+Used by `zstd-sys 2.2.0+zstd.1.6.0`
 
 ```
 The auto-generated bindings are under the 3-clause BSD license:
@@ -2654,7 +2691,7 @@ DEALINGS IN THE SOFTWARE.
 
 ### MIT License
 
-Used by `sha1 0.11.0`, `sha2 0.11.1`
+Used by `sha1 0.11.0`, `sha2 0.11.3`
 
 ```
 Copyright (c) 2016-2026 The RustCrypto Project Developers
@@ -3378,40 +3415,6 @@ Used by `block-buffer 0.12.1`
 
 ```
 Copyright (c) 2018-2025 The RustCrypto Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-```
-
-### MIT License
-
-Used by `getrandom 0.3.4`
-
-```
-Copyright (c) 2018-2025 The rust-random Project Developers
-Copyright (c) 2014 The Rust Project Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -4354,7 +4357,7 @@ DEALINGS IN THE SOFTWARE.
 
 ### MIT License
 
-Used by `serde_spanned 1.1.3`, `toml 1.2.1+spec-1.1.0`, `toml_datetime 1.1.3+spec-1.1.0`, `toml_parser 1.1.5+spec-1.1.0`, `toml_writer 1.2.0+spec-1.1.0`
+Used by `serde_spanned 1.1.3`, `toml 1.2.3+spec-1.1.0`, `toml_datetime 1.1.3+spec-1.1.0`, `toml_parser 1.1.7+spec-1.1.0`, `toml_writer 1.2.0+spec-1.1.0`
 
 ```
 Copyright (c) Individual contributors
@@ -5676,7 +5679,7 @@ SOFTWARE.
 
 ### MIT License
 
-Used by `base64-simd 0.8.0`, `chrono 0.4.45`, `icy_sixel 0.5.1`, `libm 0.2.16`, `objc2-encode 4.1.0`, `objc2-foundation 0.3.2`, `objc2 0.6.5`, `palette_math 0.7.7`, `pdfium-render 0.9.5`, `profiling-procmacros 1.0.18`, `profiling 1.0.18`, `quantette 0.6.0`, `simd_helpers 0.1.0`, `vsimd 0.8.0`, `windows-collections 0.3.2`, `windows-core 0.58.0`, `windows-core 0.62.2`, `windows-future 0.3.2`, `windows-implement 0.58.0`, `windows-implement 0.60.2`, `windows-interface 0.58.0`, `windows-interface 0.59.3`, `windows-link 0.2.1`, `windows-numerics 0.3.1`, `windows-result 0.2.0`, `windows-result 0.4.1`, `windows-strings 0.1.0`, `windows-strings 0.5.1`, `windows-sys 0.59.0`, `windows-sys 0.61.2`, `windows-targets 0.52.6`, `windows-threading 0.2.1`, `windows 0.58.0`, `windows 0.62.2`, `windows_x86_64_gnu 0.52.6`, `windows_x86_64_msvc 0.52.6`, `zune-inflate 0.2.54`
+Used by `base64-simd 0.8.0`, `chrono 0.4.45`, `icy_sixel 0.5.1`, `libm 0.2.16`, `objc2-encode 4.1.0`, `objc2-foundation 0.3.2`, `objc2 0.6.5`, `palette_math 0.7.7`, `pdfium-render 0.9.6`, `profiling-procmacros 1.0.18`, `profiling 1.0.18`, `quantette 0.6.0`, `simd_helpers 0.1.0`, `vsimd 0.8.0`, `windows-collections 0.3.2`, `windows-core 0.58.0`, `windows-core 0.62.2`, `windows-future 0.3.2`, `windows-implement 0.58.0`, `windows-implement 0.60.2`, `windows-interface 0.58.0`, `windows-interface 0.59.3`, `windows-link 0.2.1`, `windows-numerics 0.3.1`, `windows-result 0.2.0`, `windows-result 0.4.1`, `windows-strings 0.1.0`, `windows-strings 0.5.1`, `windows-sys 0.59.0`, `windows-sys 0.61.2`, `windows-targets 0.52.6`, `windows-threading 0.2.1`, `windows 0.58.0`, `windows 0.62.2`, `windows_x86_64_gnu 0.52.6`, `windows_x86_64_msvc 0.52.6`, `zune-inflate 0.2.54`
 
 ```
 MIT License
@@ -6003,7 +6006,7 @@ SOFTWARE.
 
 ### MIT License
 
-Used by `adler2 2.0.1`, `anyhow 1.0.104`, `encodify 1.0.2`, `fast-float2 0.2.4`, `fastrand 2.5.0`, `hashify 0.3.2`, `indoc 2.0.8`, `itoa 1.0.19`, `linux-raw-sys 0.12.1`, `linux-raw-sys 0.4.15`, `mail-parser 1.0.1`, `once_cell 1.21.4`, `paste 1.0.15`, `pastey 0.1.1`, `proc-macro2 1.0.107`, `quote 1.0.47`, `ref-cast-impl 1.0.27`, `ref-cast 1.0.27`, `rustix 0.38.44`, `rustix 1.1.6`, `rustversion 1.0.23`, `semver 1.0.28`, `serde 1.0.229`, `serde_core 1.0.229`, `serde_derive 1.0.229`, `serde_json 1.0.154`, `syn 2.0.119`, `syn 3.0.10`, `thiserror-impl 1.0.69`, `thiserror-impl 2.0.21`, `thiserror 1.0.69`, `thiserror 2.0.21`, `typed-path 0.13.0`, `unicode-ident 1.0.27`, `zmij 1.0.23`
+Used by `adler2 2.0.1`, `anyhow 1.0.104`, `encodify 1.0.2`, `fast-float2 0.2.4`, `fastrand 2.5.0`, `hashify 0.3.2`, `indoc 2.0.8`, `itoa 1.0.19`, `linux-raw-sys 0.12.1`, `linux-raw-sys 0.4.15`, `mail-parser 1.0.2`, `once_cell 1.21.4`, `paste 1.0.15`, `pastey 0.1.1`, `proc-macro2 1.0.107`, `quote 1.0.47`, `ref-cast-impl 1.0.27`, `ref-cast 1.0.27`, `rustix 0.38.44`, `rustix 1.1.6`, `rustversion 1.0.23`, `semver 1.0.28`, `serde 1.0.229`, `serde_core 1.0.229`, `serde_derive 1.0.229`, `serde_json 1.0.154`, `syn 2.0.119`, `syn 3.0.10`, `thiserror-impl 1.0.69`, `thiserror-impl 2.0.21`, `thiserror 1.0.69`, `thiserror 2.0.21`, `typed-path 0.13.0`, `unicode-ident 1.0.27`, `zmij 1.0.23`
 
 ```
 Permission is hereby granted, free of charge, to any
@@ -6190,7 +6193,7 @@ SOFTWARE.
 
 ### MIT License
 
-Used by `zip 9.7.3`
+Used by `zip 9.8.2`
 
 ```
 The MIT License (MIT)
@@ -6304,7 +6307,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### MIT License
 
-Used by `aho-corasick 1.1.5`, `byteorder-lite 0.1.0`, `byteorder 1.5.0`, `encoding_rs_io 0.1.8`, `globset 0.4.21`, `grep-matcher 0.1.9`, `grep-regex 0.1.14`, `grep-searcher 0.1.17`, `ignore 0.4.34`, `jiff-core 1.0.1`, `jiff 1.0.2`, `memchr 2.8.3`, `walkdir 2.5.0`
+Used by `aho-corasick 1.1.5`, `byteorder-lite 0.1.0`, `byteorder 1.5.0`, `encoding_rs_io 0.1.8`, `globset 0.4.22`, `grep-matcher 0.1.10`, `grep-regex 0.1.15`, `grep-searcher 0.1.18`, `ignore 0.4.35`, `jiff-core 1.0.1`, `jiff 1.0.2`, `memchr 2.8.3`, `walkdir 2.5.0`
 
 ```
 The MIT License (MIT)
