@@ -6,6 +6,11 @@ versioning while pre-1.0 (breaking changes may land in minor releases).
 
 ## [Unreleased]
 
+## [0.9.11] - 2026-12-02
+
+### Changed
+- Cargo group bump from dependabot #34, and off the yanked pin-project-lite 0.2.17 and sha2 0.11.2: cargo deny refused both, so main could not pass its own check
+
 ## [0.9.10] - 2026-11-22
 
 ### Changed
