@@ -365,12 +365,13 @@ dependencies = [
 
 [[package]]
 name = "calamine"
-version = "0.38.0"
+version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f431b67cba6122a1f7d26b7adafc71bbdf07026095fe811f5efc025d8748e1d8"
+checksum = "9398389a38765d5f346e2c6fff6515d2b222b3d1578c1177bc2222e9e5f17710"
 dependencies = [
  "atoi_simd",
  "byteorder",
+ "cfb",
  "codepage",
  "encoding_rs",
  "fast-float2",
@@ -1716,9 +1717,9 @@ dependencies = [
 
 [[package]]
 name = "mail-parser"
-version = "1.0.2"
+version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2e57f7caaeb0071026b4be388c81e9c253853d9ed072a3061d425ef1c1b1b569"
+checksum = "94566d105248e1623dd2310333c897389d3c3fdef8f1339f3f6fcf7b3cc14774"
 dependencies = [
  "encodify",
  "encoding_rs",
@@ -4529,9 +4530,9 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "9.8.2"
+version = "9.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d8dbe089cf6b0448b78f5fc50139ab5aaa40d08ac07cdc1baf2c13add35fcce"
+checksum = "07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9"
 dependencies = [
  "aes",
  "bzip2",
