@@ -6,6 +6,11 @@ versioning while pre-1.0 (breaking changes may land in minor releases).
 
 ## [Unreleased]
 
+## [0.9.12] - 2026-12-12
+
+### Changed
+- Cargo group bump from dependabot #35 (calamine 0.39, mail-parser 1.0.3, zip 9.9.0), with the notices regenerated; serde 1.0.230 and serde_json 1.0.157 as well, because 1.0.229 is yanked and 1.0.154 has RUSTSEC advisories, so cargo deny failed on main
+
 ## [0.9.11] - 2026-12-02
 
 ### Changed
