@@ -16,7 +16,7 @@ dependency graph is listed in `THIRD_PARTY.md`.
 
 | License | Crates |
 | --- | --- |
-| MIT License | 351 |
+| MIT License | 352 |
 | BSD 3-Clause "New" or "Revised" License | 13 |
 | Apache License 2.0 | 7 |
 | BSD 2-Clause "Simplified" License | 6 |
@@ -3444,6 +3444,40 @@ DEALINGS IN THE SOFTWARE.
 
 ### MIT License
 
+Used by `getrandom 0.3.4`
+
+```
+Copyright (c) 2018-2025 The rust-random Project Developers
+Copyright (c) 2014 The Rust Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+```
+
+### MIT License
+
 Used by `rand_core 0.10.1`
 
 ```
@@ -6006,7 +6040,7 @@ SOFTWARE.
 
 ### MIT License
 
-Used by `adler2 2.0.1`, `anyhow 1.0.104`, `encodify 1.0.2`, `fast-float2 0.2.4`, `fastrand 2.5.0`, `hashify 0.3.2`, `indoc 2.0.8`, `itoa 1.0.19`, `linux-raw-sys 0.12.1`, `linux-raw-sys 0.4.15`, `mail-parser 1.0.2`, `once_cell 1.21.4`, `paste 1.0.15`, `pastey 0.1.1`, `proc-macro2 1.0.107`, `quote 1.0.47`, `ref-cast-impl 1.0.27`, `ref-cast 1.0.27`, `rustix 0.38.44`, `rustix 1.1.6`, `rustversion 1.0.23`, `semver 1.0.28`, `serde 1.0.229`, `serde_core 1.0.229`, `serde_derive 1.0.229`, `serde_json 1.0.154`, `syn 2.0.119`, `syn 3.0.10`, `thiserror-impl 1.0.69`, `thiserror-impl 2.0.21`, `thiserror 1.0.69`, `thiserror 2.0.21`, `typed-path 0.13.0`, `unicode-ident 1.0.27`, `zmij 1.0.23`
+Used by `adler2 2.0.1`, `anyhow 1.0.104`, `encodify 1.0.2`, `fast-float2 0.2.4`, `fastrand 2.5.0`, `hashify 0.3.2`, `indoc 2.0.8`, `itoa 1.0.19`, `linux-raw-sys 0.12.1`, `linux-raw-sys 0.4.15`, `mail-parser 1.0.3`, `once_cell 1.21.4`, `paste 1.0.15`, `pastey 0.1.1`, `proc-macro2 1.0.107`, `quote 1.0.47`, `ref-cast-impl 1.0.27`, `ref-cast 1.0.27`, `rustix 0.38.44`, `rustix 1.1.6`, `rustversion 1.0.23`, `semver 1.0.28`, `serde 1.0.230`, `serde_core 1.0.230`, `serde_derive 1.0.230`, `serde_json 1.0.157`, `syn 2.0.119`, `syn 3.0.10`, `thiserror-impl 1.0.69`, `thiserror-impl 2.0.21`, `thiserror 1.0.69`, `thiserror 2.0.21`, `typed-path 0.13.0`, `unicode-ident 1.0.27`, `zmij 1.0.23`
 
 ```
 Permission is hereby granted, free of charge, to any
@@ -6193,7 +6227,7 @@ SOFTWARE.
 
 ### MIT License
 
-Used by `zip 9.8.2`
+Used by `zip 9.9.0`
 
 ```
 The MIT License (MIT)
@@ -6601,7 +6635,7 @@ SOFTWARE.
 
 ### MIT License
 
-Used by `calamine 0.38.0`, `quick-xml 0.42.0`
+Used by `calamine 0.39.0`, `quick-xml 0.42.0`
 
 ```
 The MIT License (MIT)
