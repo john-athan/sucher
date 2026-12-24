@@ -73,6 +73,17 @@ viewers. They contain no third-party content.
 Findings from `oss provenance sucher` that were investigated and closed. Kept so the reasoning survives longer than the
 memory of it.
 
+### `MAX_HREF_BYTES` in `src/svg.rs`, and Inkuna (reviewed 2026-12-24)
+
+A code search for `if !meta.is_file() || meta.len() > MAX_HREF_BYTES {` matches
+`core/crates/inkuna-core/src/features/import/tests.rs` in
+[PythonShe/Inkuna](https://github.com/PythonShe/Inkuna), which is AGPL-3.0.
+
+Assessed as a shared name, not copying. That file has no such line: it names
+`MAX_HREF_BYTES` once, in a comment about the length of a link in an EPUB
+manifest. Ours caps the size of the image file an SVG links to. On that day 75
+Rust files on GitHub used the same constant name.
+
 ### `preview_grid` in `src/sheet.rs`, and Warp (reviewed 2026-09-09)
 
 The gate blocked on twenty-five AGPL-3.0 matches for
