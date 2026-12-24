@@ -47,7 +47,8 @@ fn fmt_cell(d: &Data) -> String {
         }
         Data::Int(i) => i.to_string(),
         Data::Bool(b) => b.to_string(),
-        Data::Error(e) => format!("#{e:?}"),
+        // The code Excel shows (`#DIV/0!`), not the name of the variant.
+        Data::Error(e) => e.to_string(),
         Data::DateTime(dt) => fmt_excel(dt),
         Data::DateTimeIso(s) => fmt_iso_datetime(s),
         Data::DurationIso(s) => fmt_iso_duration(s),
@@ -1046,6 +1047,13 @@ mod tests {
     use super::{fmt_cell, parse_delimited, preview_grid};
     use calamine::{Data, ExcelDateTime, ExcelDateTimeType};
     use std::io::Write;
+
+    #[test]
+    fn error_cells_show_the_excel_code() {
+        use calamine::CellErrorType;
+        assert_eq!(fmt_cell(&Data::Error(CellErrorType::Div0)), "#DIV/0!");
+        assert_eq!(fmt_cell(&Data::Error(CellErrorType::NA)), "#N/A");
+    }
 
     fn xl(v: f64, ty: ExcelDateTimeType, is_1904: bool) -> String {
         fmt_cell(&Data::DateTime(ExcelDateTime::new(v, ty, is_1904)))

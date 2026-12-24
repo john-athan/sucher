@@ -19,18 +19,47 @@ use ratatui::{DefaultTerminal, Frame};
 use resvg::{tiny_skia, usvg};
 use std::fs;
 use std::io;
+use std::path::Path;
 use std::time::Duration;
 
 /// Cap the rasterised bitmap's largest side, keeping crisp output bounded.
 const MAX_DIM: u32 = 2000;
+
+/// Largest file an `<image href>` may pull in.
+const MAX_HREF_BYTES: u64 = 64 * 1024 * 1024;
+
+/// usvg's resolver for `<image href="path">` reads whatever the path names, and
+/// the document chooses the path: a device such as `/dev/zero` never ends and a
+/// pipe never opens. Only regular files of bounded size get through.
+fn href_resolver() -> usvg::ImageHrefResolver<'static> {
+    let read = usvg::ImageHrefResolver::default_string_resolver();
+    usvg::ImageHrefResolver {
+        resolve_string: Box::new(move |href, opt, resolvers| {
+            let meta = fs::metadata(opt.get_abs_path(Path::new(href))).ok()?;
+            if !meta.is_file() || meta.len() > MAX_HREF_BYTES {
+                return None;
+            }
+            read(href, opt, resolvers)
+        }),
+        ..usvg::ImageHrefResolver::default()
+    }
+}
 
 /// Rasterise an SVG file to an RGBA image. Scales up small documents for a crisp
 /// result and clamps very large ones to [`MAX_DIM`]. Errors on unreadable files
 /// or invalid SVG.
 pub fn render_svg(path: &str) -> Result<DynamicImage, String> {
     let data = fs::read(path).map_err(|e| e.to_string())?;
-    let opt = usvg::Options::default();
-    let tree = usvg::Tree::from_data(&data, &opt).map_err(|e| e.to_string())?;
+    // A linked image is named relative to the document, not to where sucher runs.
+    let opt = usvg::Options {
+        resources_dir: Path::new(path).parent().map(Path::to_path_buf),
+        ..usvg::Options::default()
+    };
+    let resolvers = usvg::Resolvers {
+        image_href: href_resolver(),
+        ..usvg::Resolvers::default()
+    };
+    let tree = usvg::Tree::from_data(&data, &opt, &resolvers).map_err(|e| e.to_string())?;
     let size = tree.size();
     let (w0, h0) = (size.width(), size.height());
     if w0 <= 0.0 || h0 <= 0.0 {
@@ -186,6 +215,38 @@ mod tests {
     fn rasterises_sample_svg() {
         let img = render_svg("samples/vector.svg").expect("render");
         assert!(img.width() >= 100 && img.height() >= 60, "scaled up");
+    }
+
+    /// Render a 4×4 document that stretches one linked image over itself.
+    fn linked(dir: &std::path::Path, href: &str) -> image::Rgba<u8> {
+        let svg = dir.join("doc.svg");
+        std::fs::write(
+            &svg,
+            format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4">
+                     <image href="{href}" width="4" height="4"/>
+                   </svg>"#
+            ),
+        )
+        .unwrap();
+        let img = render_svg(svg.to_str().unwrap()).expect("render");
+        img.to_rgba8()[(img.width() / 2, img.height() / 2)]
+    }
+
+    #[test]
+    fn linked_image_is_found_beside_the_document() {
+        let dir = tempfile::tempdir().unwrap();
+        image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255]))
+            .save(dir.path().join("red.png"))
+            .unwrap();
+        assert_eq!(linked(dir.path(), "red.png").0, [255, 0, 0, 255]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linked_device_is_not_read() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(linked(dir.path(), "/dev/zero").0[3], 0);
     }
 
     #[test]

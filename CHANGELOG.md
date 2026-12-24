@@ -6,6 +6,14 @@ versioning while pre-1.0 (breaking changes may land in minor releases).
 
 ## [Unreleased]
 
+### Fixed
+- An SVG that links `/dev/zero` or a pipe as an image no longer hangs sucher or eats its memory; only regular files up to 64 MB are read
+- Images an SVG links by a relative path are looked up next to the SVG, not in the directory sucher was started from
+- Spreadsheet error cells show as Excel writes them (`#DIV/0!`, `#N/A`) instead of `#Div0`, `#NA`
+
+### Changed
+- Cargo group bump from dependabot #37 (calamine 0.40, ratatui-image 12, resvg 0.51, rusqlite 0.44, cfb 0.17 and patch releases). calamine 0.40 fixes panics and unbounded allocations on malformed XLS, XLSB and ODS files. ratatui-image 12 falls back to half-blocks when the terminal does not answer the graphics query, rather than guessing from tmux or iTerm2 environment variables
+
 ## [0.9.12] - 2026-12-12
 
 ### Changed
