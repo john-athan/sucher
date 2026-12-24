@@ -6,6 +6,8 @@ versioning while pre-1.0 (breaking changes may land in minor releases).
 
 ## [Unreleased]
 
+## [0.9.13] - 2026-12-24
+
 ### Fixed
 - An SVG that links `/dev/zero` or a pipe as an image no longer hangs sucher or eats its memory; only regular files up to 64 MB are read
 - Images an SVG links by a relative path are looked up next to the SVG, not in the directory sucher was started from
