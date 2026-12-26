@@ -889,6 +889,9 @@ fn copy_tree(
         return Ok(true);
     }
     let mut whole = true;
+    // Folders are writable while they are being filled, and get their own mode
+    // afterwards, deepest first: a read-only one would refuse its own contents.
+    let mut folders = vec![(src.to_path_buf(), dest.to_path_buf())];
     for (done, node) in nodes.iter().enumerate() {
         // Checked between nodes as well as between steps, so cancelling during
         // one large directory takes effect within a file rather than at the end
@@ -901,17 +904,26 @@ fn copy_tree(
                 dest.display()
             );
             sink.failed(dest, msg);
-            return Ok(false);
+            whole = false;
+            break;
         }
         let from = src.join(&node.rel);
         let to = dest.join(&node.rel);
         match place(node.kind, &from, &to) {
-            Ok(bytes) => sink.landed(&to, bytes),
+            Ok(bytes) => {
+                if node.kind == NodeKind::Dir {
+                    folders.push((from, to.clone()));
+                }
+                sink.landed(&to, bytes);
+            }
             Err(msg) => {
                 whole = false;
                 sink.failed(&to, msg);
             }
         }
+    }
+    for (from, to) in folders.iter().rev() {
+        copy_mode(from, to);
     }
     Ok(whole)
 }
@@ -979,16 +991,25 @@ fn symlink_to(_target: &Path, _src: &Path, dest: &Path) -> Result<(), String> {
 /// missing one means the tree changed under us. That is a real error rather than
 /// something to paper over.
 ///
+/// It starts out private and writable to us alone; [`copy_mode`] gives it the
+/// source's mode once it has been filled.
+fn make_dir(_src: &Path, dest: &Path) -> Result<(), String> {
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder
+        .create(dest)
+        .map_err(|e| format!("cannot create {}: {e}", dest.display()))
+}
+
 /// The mode is carried across on a best-effort basis and its failure is
 /// deliberately not a [`Failure`]. A directory that was 0700 at the source must
 /// not arrive world-readable, but the FUSE mounts ADR 0017 D6 names often have
 /// no modes to set at all, and the payload arrived intact either way.
-fn make_dir(src: &Path, dest: &Path) -> Result<(), String> {
-    fs::create_dir(dest).map_err(|e| format!("cannot create {}: {e}", dest.display()))?;
+fn copy_mode(src: &Path, dest: &Path) {
     if let Ok(meta) = fs::metadata(src) {
         let _ = fs::set_permissions(dest, meta.permissions());
     }
-    Ok(())
 }
 
 /// Whether a failed `fs::rename` failed *only* because the two paths live on
@@ -1765,20 +1786,20 @@ mod tests {
         );
     }
 
-    /// Make `dir` read-only and report whether that actually took effect. A test
-    /// runner with root ignores the mode, and faking a pass there would be worse
-    /// than skipping.
+    /// Make `file` unreadable and report whether that actually took effect. A
+    /// test runner with root ignores the mode, and faking a pass there would be
+    /// worse than skipping.
     #[cfg(unix)]
-    fn seal(dir: &Path) -> bool {
+    fn seal(file: &Path) -> bool {
         use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(dir, fs::Permissions::from_mode(0o555)).expect("chmod");
-        fs::File::create(dir.join(".probe")).is_err()
+        fs::set_permissions(file, fs::Permissions::from_mode(0o000)).expect("chmod");
+        fs::File::open(file).is_err()
     }
 
     #[cfg(unix)]
-    fn unseal(dir: &Path) {
+    fn unseal(file: &Path) {
         use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(dir, fs::Permissions::from_mode(0o755));
+        let _ = fs::set_permissions(file, fs::Permissions::from_mode(0o644));
     }
 
     #[test]
@@ -1789,15 +1810,15 @@ mod tests {
         let dest_dir = tmp.path().join("dst");
         let p = move_tree_plan(&root, &dest_dir);
 
-        // A read-only source directory is reproduced read-only at the
-        // destination, so its root lands and its children cannot.
-        if !seal(&root) {
-            unseal(&root);
+        // One file that cannot be read: the rest of the tree lands, it cannot.
+        let locked = root.join("a.txt");
+        if !seal(&locked) {
+            unseal(&locked);
             return;
         }
         let rec = Recorder::new();
         let out = drive_with(p, &rec, always_cross_device, &AtomicBool::new(false));
-        unseal(&root);
+        unseal(&locked);
 
         // Losing the original to a partial duplicate is the one outcome a move
         // must never produce, so the source was never handed to the trash.
@@ -1897,10 +1918,10 @@ mod tests {
         write(&to.join("a.txt"), "aa");
         fs::create_dir_all(from.parent().expect("parent")).expect("src");
 
-        // Same trick as the forward case: a read-only source is reproduced
-        // read-only, so the root lands and its contents cannot.
-        if !seal(&to) {
-            unseal(&to);
+        // Same trick as the forward case: one file that cannot be read.
+        let locked = to.join("a.txt");
+        if !seal(&locked) {
+            unseal(&locked);
             return;
         }
         let journal = Journal {
@@ -1912,8 +1933,7 @@ mod tests {
         };
         let rec = Recorder::new();
         let report = undone_with(journal, &rec, always_cross_device).report;
-        unseal(&to);
-        unseal(&from);
+        unseal(&locked);
 
         assert_eq!(report.items, 0, "an incomplete restore is not a restore");
         assert!(
