@@ -18,6 +18,7 @@
 // re-reading the file's bytes when paging). Callers fall back to poppler
 // (`pdf::render_page`) whenever the library is absent or a specific render fails.
 
+use crate::pdfiumffi::{Document, Pdfium};
 use image::DynamicImage;
 #[cfg(pdfium_embedded)]
 use std::path::Path;
@@ -81,35 +82,30 @@ fn init_service() -> Option<Sender<Job>> {
 }
 
 fn service_loop(lib: PathBuf, rx: mpsc::Receiver<Job>, ready: Sender<bool>) {
-    use pdfium_render::prelude::*;
-
-    let bindings = match Pdfium::bind_to_library(&lib) {
-        Ok(b) => b,
+    let pdfium = match Pdfium::bind_to_library(&lib) {
+        Ok(p) => p,
         Err(_) => {
             let _ = ready.send(false);
             return;
         }
     };
-    let pdfium = Pdfium::new(bindings);
     let _ = ready.send(true);
 
-    // Cache the last-opened document. Its lifetime borrows `pdfium`, which outlives
-    // this loop, so both live as locals here rather than in a (self-referential)
-    // struct.
+    // Cache the last-opened document.
     let mut cached_path: Option<String> = None;
-    let mut cached_doc: Option<PdfDocument> = None;
+    let mut cached_doc: Option<Document> = None;
 
     while let Ok(job) = rx.recv() {
         if cached_path.as_deref() != Some(job.path.as_str()) {
             cached_doc = None;
             cached_path = None;
-            match pdfium.load_pdf_from_file(&job.path, None) {
+            match pdfium.load_pdf_from_file(&job.path) {
                 Ok(doc) => {
                     cached_doc = Some(doc);
                     cached_path = Some(job.path.clone());
                 }
                 Err(e) => {
-                    let _ = job.reply.send(Err(format!("pdfium load: {e:?}")));
+                    let _ = job.reply.send(Err(format!("pdfium load: {e}")));
                     continue;
                 }
             }
@@ -124,33 +120,18 @@ fn service_loop(lib: PathBuf, rx: mpsc::Receiver<Job>, ready: Sender<bool>) {
 
 /// Rasterise one page to `width` px wide, preserving aspect (mirrors poppler's
 /// `-scale-to-x width`).
-fn render_one(
-    doc: &pdfium_render::prelude::PdfDocument,
-    page: usize,
-    width: u32,
-) -> Result<DynamicImage, String> {
-    use pdfium_render::prelude::*;
-
-    let pages = doc.pages();
-    if page >= pages.len() as usize {
-        return Err("pdfium: page out of range".to_string());
-    }
-    // The bound check above keeps `page` below `pages.len()`, itself a
-    // `PdfPageIndex`, so the cast can't wrap.
-    let page = pages
-        .get(page as PdfPageIndex)
-        .map_err(|e| format!("{e:?}"))?;
-    let pw = page.width().value;
+fn render_one(doc: &Document, page: usize, width: u32) -> Result<DynamicImage, String> {
+    let page = doc.page(page).map_err(|e| format!("pdfium: {e}"))?;
+    let pw = page.width();
     if pw <= 0.0 {
         return Err("pdfium: non-positive page width".to_string());
     }
     // Clamp the scale so a pathological page size can't request an enormous raster.
     let factor = (width as f32 / pw).clamp(0.05, 20.0);
-    let cfg = PdfRenderConfig::new().scale_page_by_factor(factor);
-    let bitmap = page
-        .render_with_config(&cfg)
-        .map_err(|e| format!("{e:?}"))?;
-    bitmap.as_image().map_err(|e| format!("{e:?}"))
+    let (w, h, rgba) = page.render(factor)?;
+    image::RgbaImage::from_raw(w, h, rgba)
+        .map(DynamicImage::ImageRgba8)
+        .ok_or_else(|| "pdfium: bitmap size mismatch".to_string())
 }
 
 /// Platform file name of the pdfium shared library.

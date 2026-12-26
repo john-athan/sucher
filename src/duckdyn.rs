@@ -98,7 +98,7 @@ mod ty {
 struct Api {
     // Keeps the dylib mapped. Never read directly; dropping it would unload the
     // code the function pointers below point into.
-    _lib: libloading::Library,
+    _lib: crate::dl::Library,
     open: unsafe extern "C" fn(*const c_char, *mut *mut c_void) -> State,
     close: unsafe extern "C" fn(*mut *mut c_void),
     connect: unsafe extern "C" fn(*mut c_void, *mut *mut c_void) -> State,
@@ -149,12 +149,9 @@ fn load() -> Result<Api, String> {
     // leaving a half-bound Api.
     unsafe {
         let unusable = || format!("{} is not a usable DuckDB library", path.display());
-        let lib = libloading::Library::new(&path).map_err(|_| unusable())?;
+        let lib = crate::dl::Library::new(&path).map_err(|_| unusable())?;
         macro_rules! sym {
-            ($name:literal) => {{
-                let s: libloading::Symbol<_> = lib.get($name).map_err(|_| unusable())?;
-                *s
-            }};
+            ($name:literal) => {{ lib.get($name).map_err(|_| unusable())? }};
         }
         let version: unsafe extern "C" fn() -> *const c_char = sym!(b"duckdb_library_version");
         let vp = version();

@@ -9,8 +9,8 @@
 //   * `DuckBook` (embedded DuckDB), Parquet, JSONL/NDJSON, native DuckDB files.
 //     DuckDB is the reference SQL-on-files engine; its `read_parquet` /
 //     `read_json_auto` readers and native `ATTACH` cover these three.
-//   * `SqliteBook` (rusqlite), SQLite databases (`.sqlite/.sqlite3/.db/.db3`),
-//     read through rusqlite's statically-bundled libsqlite.
+//   * `SqliteBook` (system libsqlite3), SQLite databases (`.sqlite/.sqlite3/.db/.db3`),
+//     read through the system's libsqlite3 (`crate::sqlite`).
 //
 // Why the split, offline is enforced, not assumed. sucher is a local viewer
 // that must never phone home. DuckDB's format readers are loadable extensions it
@@ -26,7 +26,7 @@
 // downloading. CI
 // on a clean machine proved DuckDB's SQLite scanner is NOT a static feature (it
 // is loadable-only and would fail under these pragmas), so SQLite is read with
-// rusqlite's own bundled libsqlite instead, fully offline, no compromise.
+// the system's libsqlite3 instead, fully offline, no compromise.
 //
 // The two engines expose the same internal shape, so the grid is unaware which
 // one backs a given file:
@@ -93,7 +93,7 @@ struct WindowCache {
 }
 
 /// The two read engines behind the one `Book::Data` seam (ADR 0016). DuckDB owns
-/// Parquet/JSONL/native-DuckDB; rusqlite owns SQLite. The grid never sees this
+/// Parquet/JSONL/native-DuckDB; libsqlite3 owns SQLite. The grid never sees this
 /// distinction, [`DataBook`] delegates every call to the active engine.
 enum Engine {
     Duck(DuckBook),
@@ -515,15 +515,15 @@ fn count(conn: &Connection, relation: &str) -> Result<usize, String> {
     Ok(table.int(0, 0).max(0) as usize)
 }
 
-// ---- SQLite engine: .sqlite / .sqlite3 / .db / .db3 via rusqlite ----
+// ---- SQLite engine: .sqlite / .sqlite3 / .db / .db3 via libsqlite3 ----
 
-/// The rusqlite-backed engine. Mirrors [`DuckBook`]'s behaviour with SQLite's
+/// The libsqlite3-backed engine. Mirrors [`DuckBook`]'s behaviour with SQLite's
 /// native library: tables are sheets, columns come from a prepared statement,
 /// cells from raw `ValueRef`s, windowing/count/find/override all the same shape.
-/// The connection is opened READ-ONLY. rusqlite's statically-bundled libsqlite
+/// The connection is opened READ-ONLY. The system's libsqlite3
 /// makes this fully offline, the reason SQLite is not read through DuckDB.
 struct SqliteBook {
-    conn: rusqlite::Connection,
+    conn: crate::sqlite::Connection,
     sheets: Vec<Sheet>,
     cur: usize,
     /// The `:` prompt's query lens over the ACTIVE sheet, or `None` for the base
@@ -542,9 +542,7 @@ impl SqliteBook {
     /// non-SQLite `.db` errors here (or at the first table query), a
     /// human-readable `Err`, mirroring DuckBook's bad-file behaviour.
     fn open(path: &str) -> Result<SqliteBook, String> {
-        let conn =
-            rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-                .map_err(|e| e.to_string())?;
+        let conn = crate::sqlite::Connection::open_read_only(path)?;
         let sheets = sqlite_sheets(&conn)?;
         if sheets.is_empty() {
             return Err("database has no tables".into());
@@ -602,7 +600,7 @@ impl SqliteBook {
 
     /// Point the active sheet at the `:` query, or clear it on empty input. On a
     /// prepare (syntax/bind) error, restore and reload the previous override so
-    /// the book is left exactly as it was, then surface rusqlite's error.
+    /// the book is left exactly as it was, then surface SQLite's error.
     fn set_sql(&mut self, sql: &str) -> Result<(), String> {
         let trimmed = sql.trim();
         if trimmed.is_empty() {
@@ -663,11 +661,11 @@ impl SqliteBook {
         let Ok(mut stmt) = self.conn.prepare(&sql) else {
             return hits;
         };
-        let Ok(mut rows) = stmt.query([]) else {
+        let Ok(mut rows) = stmt.query() else {
             return hits;
         };
         while let Ok(Some(row)) = rows.next() {
-            let Ok(rn) = row.get::<usize, i64>(0) else {
+            let Ok(rn) = row.get::<i64>(0) else {
                 continue;
             };
             let r = rn.max(0) as usize;
@@ -720,7 +718,7 @@ impl SqliteBook {
 
 /// List the SQLite database's tables as sheets, excluding SQLite's internal
 /// `sqlite_%` tables, in name order. Each table's base relation is `SELECT *`.
-fn sqlite_sheets(conn: &rusqlite::Connection) -> Result<Vec<Sheet>, String> {
+fn sqlite_sheets(conn: &crate::sqlite::Connection) -> Result<Vec<Sheet>, String> {
     let mut stmt = conn
         .prepare(
             "SELECT name FROM sqlite_master \
@@ -728,7 +726,7 @@ fn sqlite_sheets(conn: &rusqlite::Connection) -> Result<Vec<Sheet>, String> {
         )
         .map_err(|e| e.to_string())?;
     let names = stmt
-        .query_map([], |row| row.get::<usize, String>(0))
+        .query_map(|row| row.get::<String>(0))
         .map_err(|e| e.to_string())?;
     let mut sheets = Vec::new();
     for name in names {
@@ -741,7 +739,7 @@ fn sqlite_sheets(conn: &rusqlite::Connection) -> Result<Vec<Sheet>, String> {
 
 /// The active relation's column names, from a prepared `… LIMIT 0` (SQLite knows
 /// the columns at prepare time, no execution). Also validates the relation's SQL.
-fn sqlite_columns(conn: &rusqlite::Connection, relation: &str) -> Result<Vec<String>, String> {
+fn sqlite_columns(conn: &crate::sqlite::Connection, relation: &str) -> Result<Vec<String>, String> {
     let stmt = conn
         .prepare(&format!("SELECT * FROM ({relation}) LIMIT 0"))
         .map_err(|e| e.to_string())?;
@@ -749,11 +747,9 @@ fn sqlite_columns(conn: &rusqlite::Connection, relation: &str) -> Result<Vec<Str
 }
 
 /// One-shot real row count of a relation.
-fn sqlite_count(conn: &rusqlite::Connection, relation: &str) -> Result<usize, String> {
+fn sqlite_count(conn: &crate::sqlite::Connection, relation: &str) -> Result<usize, String> {
     let n: i64 = conn
-        .query_row(&format!("SELECT count(*) FROM ({relation})"), [], |r| {
-            r.get(0)
-        })
+        .query_row(&format!("SELECT count(*) FROM ({relation})"), |r| r.get(0))
         .map_err(|e| e.to_string())?;
     Ok(n.max(0) as usize)
 }
@@ -761,7 +757,7 @@ fn sqlite_count(conn: &rusqlite::Connection, relation: &str) -> Result<usize, St
 /// Fetch `len` rows starting at `start`, reading each cell from its raw
 /// `ValueRef`, every column, so the cache can serve any horizontal slice.
 fn fetch_sqlite(
-    conn: &rusqlite::Connection,
+    conn: &crate::sqlite::Connection,
     ncols: usize,
     relation: &str,
     start: usize,
@@ -772,7 +768,7 @@ fn fetch_sqlite(
     }
     let sql = format!("SELECT * FROM ({relation}) LIMIT {len} OFFSET {start}");
     let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
-    let mut rows = stmt.query([]).map_err(|e| e.to_string())?;
+    let mut rows = stmt.query().map_err(|e| e.to_string())?;
     let mut out = Vec::new();
     while let Some(row) = rows.next().map_err(|e| e.to_string())? {
         let mut line = Vec::with_capacity(ncols);
@@ -788,8 +784,8 @@ fn fetch_sqlite(
 /// Format a SQLite `ValueRef` as a display cell: NULL → "", integers/reals as
 /// numbers (reals via [`fmt_real`], matching the sheet's numeric rendering),
 /// text UTF-8-lossy, blobs as `[N bytes]`.
-fn fmt_value_ref(v: rusqlite::types::ValueRef<'_>) -> String {
-    use rusqlite::types::ValueRef;
+fn fmt_value_ref(v: crate::sqlite::ValueRef<'_>) -> String {
+    use crate::sqlite::ValueRef;
     match v {
         ValueRef::Null => String::new(),
         ValueRef::Integer(i) => i.to_string(),
@@ -991,7 +987,7 @@ mod tests {
 
     #[test]
     fn fmt_value_ref_formats_each_type() {
-        use rusqlite::types::ValueRef;
+        use crate::sqlite::ValueRef;
         assert_eq!(fmt_value_ref(ValueRef::Null), "");
         assert_eq!(fmt_value_ref(ValueRef::Integer(42)), "42");
         assert_eq!(fmt_value_ref(ValueRef::Real(1.5)), "1.5");
@@ -1006,7 +1002,7 @@ mod tests {
     // ---- integration (feature-gated release build) ----
     //
     // Fixtures are created IN the test, Parquet/DuckDB with DuckDB itself, SQLite
-    // with rusqlite (NOT DuckDB's network-only SQLite scanner), so the tests are
+    // with libsqlite3 (NOT DuckDB's network-only SQLite scanner), so the tests are
     // hermetic and prove each engine's round trip end to end.
 
     /// A unique scratch path with the given extension, in the OS temp dir.
@@ -1038,13 +1034,13 @@ mod tests {
         path
     }
 
-    /// Create a real SQLite fixture with rusqlite: two user tables (`items`,
+    /// Create a real SQLite fixture with libsqlite3: two user tables (`items`,
     /// `tags`) plus SQLite's internal `sqlite_sequence` (via AUTOINCREMENT), so
     /// the tests exercise the `sqlite_%` exclusion. `items` has a NULL cell.
     fn make_sqlite() -> std::path::PathBuf {
         let path = scratch_path("sq", "db");
         {
-            let conn = rusqlite::Connection::open(&path).unwrap();
+            let conn = crate::sqlite::Connection::open(&path).unwrap();
             conn.execute_batch(
                 "CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, \
                                      label TEXT, note TEXT); \

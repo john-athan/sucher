@@ -13,14 +13,12 @@ exclude = ["assets/", ".github/", "docs/", "Makefile"]
 
 [features]
 # `data` (default-on) is the data-file family, Parquet, JSONL, SQLite, DuckDB
-# (ADR 0016). DuckDB is no longer linked in: it is loaded at runtime from a
-# sidecar library (ADR 0022), because ~38 MB of statically linked engine cost
-# ~570 ms of startup on EVERY run, not just the ones that open a data file. So
-# this feature now costs ~3 MB of binary rather than ~46 MB, and turning it off
-# mainly drops SQLite (rusqlite is still statically bundled, by design: its
-# DuckDB scanner is a network-only extension, see the note on `rusqlite`).
+# (ADR 0016). Nothing is linked for it: DuckDB is loaded at runtime from a
+# sidecar library (ADR 0022) through `src/duckdyn.rs`, SQLite is the system's
+# own `libsqlite3` through `src/sqlite.rs`. Turning it off drops the two
+# bindings.
 default = ["data"]
-data = ["dep:rusqlite", "dep:libloading"]
+data = []
 # `embed-pdfium` bakes the fetched libpdfium into the binary (build.rs) instead of
 # resolving it beside the executable at runtime. Off by default because macOS
 # charges for the whole image at exec, not for the pages that run: 7.2 MB of
@@ -39,31 +37,15 @@ opt-level = 3
 lto = "thin"
 strip = true
 
+# The rule here: a part of a library is written in `src/`, not pulled in. What is
+# left does what would be far more than a part.
 [dependencies]
+# .xls, .ods and .xlsb.
 calamine = "0.40"
 # Only the codecs for the extensions `format.rs` sends to the image viewer.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "ico", "tiff"] }
+# SVG rendering with text and the system's fonts.
 resvg = { version = "0.51", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "raster-images"] }
-# PDF rendering via pdfium (ADR 0015): Chrome's PDF engine, ~100× faster than
-# shelling to poppler on scanned pages. The library is loaded at *runtime* (never
-# linked), so this dep only pulls in the binding layer. `build.rs` fetches the
-# pinned libpdfium for the target and embeds it in the binary (materialised to a
-# cache dir on first use), so `cargo install sucher` is self-contained; poppler
-# remains the fallback when embedding is skipped.
-pdfium-render = "0.9.3"
-# Data files (ADR 0016). DuckDB reads Parquet, JSONL and native DuckDB databases.
-# DuckDB is reached through `src/duckdyn.rs`, a hand-written binding over its C
-# API loaded with dlopen (ADR 0022), NOT through the `duckdb` crate, which links
-# `libduckdb-sys` statically and would put ~38 MB back in the binary. `build.rs`
-# fetches the pinned, checksum-verified official library and stages it beside the
-# binary; the parquet and json readers are built into it, so the offline
-# guarantee below is unchanged (verified by `offline_reads_parquet_without_network`).
-libloading = { version = "0.9", optional = true }
-# SQLite is read with rusqlite's statically-bundled libsqlite, NOT DuckDB: DuckDB's
-# sqlite_scanner is a loadable extension only (no static feature exists) and would
-# auto-install over the network on first use, breaking sucher's offline guarantee.
-# rusqlite is the SQLite-native engine, fully static and offline (ADR 0016).
-rusqlite = { version = "0.44", features = ["bundled"], optional = true }
 
 [[bin]]
 name = "sucher"
@@ -74,3 +56,4 @@ path = "src/main.rs"
 [target.'cfg(windows)'.dependencies]
 crossterm = "0.29"
 trash = "5"
+

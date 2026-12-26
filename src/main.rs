@@ -18,6 +18,7 @@ mod config;
 #[cfg(feature = "data")]
 mod data;
 mod dir;
+mod dl;
 mod docx;
 // The runtime DuckDB binding data.rs reads through (ADR 0022).
 #[cfg(feature = "data")]
@@ -44,11 +45,14 @@ mod media;
 mod mime;
 mod pdf;
 mod pdfium;
+mod pdfiumffi;
 mod plain;
 mod pptx;
 mod query;
 mod search;
 mod sheet;
+#[cfg(feature = "data")]
+mod sqlite;
 mod svg;
 mod term;
 #[cfg(test)]
