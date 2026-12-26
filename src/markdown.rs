@@ -237,7 +237,7 @@ impl Builder {
 
                 Event::Start(Tag::BlockQuote(_)) => {
                     self.finish(Kind::Normal);
-                    self.quote_depth += 1;
+                    self.quote_depth = self.quote_depth.saturating_add(1);
                 }
                 Event::End(TagEnd::BlockQuote(_)) => {
                     self.finish(Kind::Normal);
@@ -535,16 +535,18 @@ impl Rendered {
                     let mut prefix: Vec<Span<'static>> = Vec::new();
                     let mut pwidth = 0usize;
                     let mut pplain = String::new();
-                    for _ in 0..ll.quote {
+                    // At most half the width: deeper nesting would leave no
+                    // room for text, and cost a span per level on every line.
+                    for _ in 0..usize::from(ll.quote).min(width / 4) {
                         prefix.push(Span::styled("│ ", Style::default().fg(GRAY)));
                         pplain.push_str("│ ");
                         pwidth += 2;
                     }
                     if ll.indent > 0 {
-                        let pad = " ".repeat(ll.indent as usize);
+                        let pad = " ".repeat(usize::from(ll.indent).min(width / 2));
                         prefix.push(Span::raw(pad.clone()));
                         pplain.push_str(&pad);
-                        pwidth += ll.indent as usize;
+                        pwidth += pad.len();
                     }
 
                     let avail = width.saturating_sub(pwidth).max(4);
@@ -699,6 +701,14 @@ mod tests {
         let joined = lines.join("\n");
         assert!(joined.contains('┌') && joined.contains('┼') && joined.contains('└'));
         assert!(joined.contains("Key") && joined.contains("bb"));
+    }
+
+    #[test]
+    fn deep_quoting_leaves_room_for_the_text() {
+        let src = format!("{}{}", "> ".repeat(300), "word ".repeat(200));
+        let lines = Rendered::build(&src).layout(80).plain;
+        assert!(lines.len() < 40, "{} lines", lines.len());
+        assert!(lines.iter().all(|l| l.chars().count() <= 80), "{lines:?}");
     }
 
     #[test]
