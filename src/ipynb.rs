@@ -10,8 +10,8 @@
 // `cell_source`, `strip_ansi`, `b64_decode`, …) unit-tested against inline JSON
 // and known vectors; `to_markdown` and `media` are the thin file-IO wrappers.
 
+use crate::json::{self, Value};
 use crate::util::{MAX_DECODE_BYTES, read_to_string_capped};
-use serde_json::Value;
 use std::fs::File;
 use std::path::PathBuf;
 
@@ -27,7 +27,7 @@ pub fn media(path: &str) -> Vec<PathBuf> {
     let Ok(text) = read_to_string_capped(file, MAX_DECODE_BYTES) else {
         return Vec::new();
     };
-    let Ok(v) = serde_json::from_str::<Value>(&text) else {
+    let Ok(v) = json::from_str(&text) else {
         return Vec::new();
     };
     let images = collect_images(&v);
@@ -61,8 +61,7 @@ pub fn to_markdown(path: &str) -> Result<String, String> {
     // Byte-cap the decompressed source (ADR 0009): the reader `take`s the cap, so
     // a giant notebook is rejected rather than OOM-ing on parse.
     let text = read_to_string_capped(file, MAX_DECODE_BYTES)?;
-    let v: Value =
-        serde_json::from_str(&text).map_err(|e| format!("not a notebook (invalid JSON): {e}"))?;
+    let v = json::from_str(&text).map_err(|e| format!("not a notebook (invalid JSON): {e}"))?;
     if v.get("cells").and_then(|c| c.as_array()).is_none() {
         return Err("not a notebook (no cells array)".to_string());
     }
@@ -310,7 +309,10 @@ fn b64_decode(s: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+
+    fn parse(text: &str) -> Value {
+        json::from_str(text).unwrap()
+    }
 
     #[test]
     fn b64_decodes_known_vectors() {
@@ -344,9 +346,11 @@ mod tests {
 
     #[test]
     fn markdown_cell_passes_through() {
-        let nb = json!({"cells": [
+        let nb = parse(
+            r##"{"cells": [
             {"cell_type": "markdown", "source": ["# Title\n", "\n", "Some **text**.\n"]}
-        ]});
+        ]}"##,
+        );
         let md = notebook_to_markdown(&nb);
         assert!(md.contains("# Title"), "heading: {md}");
         assert!(md.contains("Some **text**."), "body: {md}");
@@ -356,17 +360,20 @@ mod tests {
 
     #[test]
     fn code_cell_becomes_fenced_block_in_language() {
-        let nb = json!({
+        let nb = parse(
+            r##"{
             "metadata": {"language_info": {"name": "rust"}},
             "cells": [{"cell_type": "code", "source": "let x = 1;", "outputs": []}]
-        });
+        }"##,
+        );
         let md = notebook_to_markdown(&nb);
         assert!(md.contains("```rust\nlet x = 1;\n```"), "fence: {md}");
     }
 
     #[test]
     fn language_defaults_to_python() {
-        let nb = json!({"cells": [{"cell_type": "code", "source": "print(1)", "outputs": []}]});
+        let nb =
+            parse(r##"{"cells": [{"cell_type": "code", "source": "print(1)", "outputs": []}]}"##);
         assert!(
             notebook_to_markdown(&nb).contains("```python\n"),
             "default lang"
@@ -375,25 +382,29 @@ mod tests {
 
     #[test]
     fn stream_output_is_included() {
-        let nb = json!({"cells": [{
+        let nb = parse(
+            r##"{"cells": [{
             "cell_type": "code",
             "source": "print('hi')",
             "outputs": [{"output_type": "stream", "name": "stdout", "text": ["hi\n"]}]
-        }]});
+        }]}"##,
+        );
         let md = notebook_to_markdown(&nb);
         assert!(md.contains("```text\nhi\n```"), "stream output: {md}");
     }
 
     #[test]
     fn execute_result_text_plain_is_included() {
-        let nb = json!({"cells": [{
+        let nb = parse(
+            r##"{"cells": [{
             "cell_type": "code",
             "source": "1 + 1",
             "outputs": [{
                 "output_type": "execute_result",
                 "data": {"text/plain": "2"}
             }]
-        }]});
+        }]}"##,
+        );
         assert!(
             notebook_to_markdown(&nb).contains("```text\n2\n```"),
             "result text"
@@ -404,14 +415,16 @@ mod tests {
     fn image_output_yields_inline_marker_and_is_collected() {
         // "TWFu" is valid base64 ("Man"); enough to exercise both the marker in
         // the markdown and extraction by `collect_images`.
-        let nb = json!({"cells": [{
+        let nb = parse(
+            r##"{"cells": [{
             "cell_type": "code",
             "source": "plot()",
             "outputs": [{
                 "output_type": "display_data",
                 "data": {"image/png": "TWFu"}
             }]
-        }]});
+        }]}"##,
+        );
         let md = notebook_to_markdown(&nb);
         assert!(md.contains("_[image output]_"), "marker: {md}");
         let images = collect_images(&nb);
@@ -422,16 +435,18 @@ mod tests {
 
     #[test]
     fn error_output_is_ansi_stripped() {
-        let nb = json!({"cells": [{
+        let nb = parse(
+            r##"{"cells": [{
             "cell_type": "code",
             "source": "boom()",
             "outputs": [{
                 "output_type": "error",
                 "ename": "ValueError",
                 "evalue": "bad",
-                "traceback": ["\x1b[0;31mValueError\x1b[0m: bad"]
+                "traceback": ["\u001b[0;31mValueError\u001b[0m: bad"]
             }]
-        }]});
+        }]}"##,
+        );
         let md = notebook_to_markdown(&nb);
         assert!(md.contains("ValueError: bad"), "traceback: {md}");
         assert!(!md.contains('\x1b'), "escapes leaked: {md}");
@@ -439,8 +454,8 @@ mod tests {
 
     #[test]
     fn source_as_string_and_array_both_join() {
-        let as_string = json!({"cell_type": "markdown", "source": "one line"});
-        let as_array = json!({"cell_type": "markdown", "source": ["line 1\n", "line 2\n"]});
+        let as_string = parse(r##"{"cell_type": "markdown", "source": "one line"}"##);
+        let as_array = parse(r##"{"cell_type": "markdown", "source": ["line 1\n", "line 2\n"]}"##);
         assert_eq!(cell_source(&as_string), "one line");
         assert_eq!(cell_source(&as_array), "line 1\nline 2\n");
     }

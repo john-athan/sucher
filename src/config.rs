@@ -10,8 +10,8 @@
 // `theme = "auto"`, a short best-effort background probe (D4).
 
 use crate::theme::Palette;
+use crate::toml::{self, Value};
 use ratatui::style::Color;
-use serde::Deserialize;
 use std::io::{IsTerminal, Read, Write};
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -107,8 +107,8 @@ impl Layout {
 }
 
 /// The TOML file's shape. Everything is optional so a partial (or empty) file is
-/// valid; unknown top-level keys are ignored by `serde` (no `deny_unknown`).
-#[derive(Deserialize, Default)]
+/// valid; unknown top-level keys are ignored.
+#[derive(Default)]
 struct FileConfig {
     theme: Option<String>,
     icons: Option<String>,
@@ -121,6 +121,49 @@ struct FileConfig {
     animate: Option<bool>,
     /// Optional per-key hex overrides, applied last over the resolved palette.
     colors: Option<std::collections::HashMap<String, String>>,
+}
+
+impl FileConfig {
+    /// `None` when the file is not TOML or a known setting has the wrong type;
+    /// unknown keys are ignored. Either way a broken file means the defaults.
+    fn parse(text: &str) -> Option<Self> {
+        fn string(value: Value) -> Option<String> {
+            match value {
+                Value::String(s) => Some(s),
+                _ => None,
+            }
+        }
+        fn boolean(value: Value) -> Option<bool> {
+            match value {
+                Value::Boolean(b) => Some(b),
+                _ => None,
+            }
+        }
+        let mut file = FileConfig::default();
+        for (key, value) in toml::parse(text)? {
+            match key.as_str() {
+                "theme" => file.theme = Some(string(value)?),
+                "icons" => file.icons = Some(string(value)?),
+                "layout" => file.layout = Some(string(value)?),
+                "git" => file.git = Some(boolean(value)?),
+                "mouse" => file.mouse = Some(boolean(value)?),
+                "animate" => file.animate = Some(boolean(value)?),
+                "colors" => {
+                    file.colors = Some(match value {
+                        Value::Table(colors) => colors
+                            .into_iter()
+                            .map(|(k, v)| Some((k, string(v)?)))
+                            .collect::<Option<_>>()?,
+                        // A bare date is let through here and overrides nothing.
+                        Value::Datetime => Default::default(),
+                        _ => return None,
+                    });
+                }
+                _ => {}
+            }
+        }
+        Some(file)
+    }
 }
 
 /// Resolve the final [`Config`]. Precedence for each setting, highest first:
@@ -291,7 +334,7 @@ fn apply_color_overrides(
 fn read_file_config() -> Option<FileConfig> {
     let path = config_path()?;
     let text = std::fs::read_to_string(path).ok()?;
-    toml::from_str(&text).ok()
+    FileConfig::parse(&text)
 }
 
 /// `$XDG_CONFIG_HOME/sucher/config.toml`, else `~/.config/sucher/config.toml`.
@@ -692,16 +735,19 @@ mod tests {
     #[test]
     fn malformed_toml_yields_no_file_config() {
         // The file reader swallows parse errors; simulate by parsing directly.
-        let broken: Result<FileConfig, _> = toml::from_str("theme = = =");
-        assert!(broken.is_err());
+        assert!(FileConfig::parse("theme = = =").is_none());
+        // A wrong type spoils the whole file, an unknown key does not.
+        assert!(FileConfig::parse("git = \"yes\"").is_none());
+        assert!(FileConfig::parse("[colors]\naccent = 1").is_none());
+        assert!(FileConfig::parse("other = 1").is_some());
         // load() would fall back to defaults in this case.
     }
 
     #[test]
     fn documented_config_file_parses() {
-        // The README's example file, so a toml upgrade that changes how tables,
-        // booleans or quoted strings decode fails here and not in a user's terminal.
-        let ok: FileConfig = toml::from_str(
+        // The README's example file, so a parser change that breaks tables,
+        // booleans or quoted strings fails here and not in a user's terminal.
+        let ok = FileConfig::parse(
             "theme = \"catppuccin-mocha\"\nicons = \"nerd\"\nlayout = \"auto\"\n\
              git = true\nmouse = false\nanimate = true\n\n[colors]\naccent = \"#7dd3fc\"\n",
         )
@@ -713,7 +759,7 @@ mod tests {
             Some("#7dd3fc")
         );
         // An empty file is valid and leaves every key unset.
-        let empty: FileConfig = toml::from_str("").unwrap();
+        let empty = FileConfig::parse("").unwrap();
         assert!(empty.theme.is_none() && empty.git.is_none());
     }
 }
