@@ -3,6 +3,8 @@
 Status: accepted
 Date: 2026-07-21
 
+Amended by ADR 0023: the libraries named here are now own code in `src/`.
+
 ## Context
 
 sucher frames the files that are awkward to open in a browser. One family is

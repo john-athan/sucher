@@ -36,7 +36,8 @@ branch in the `DataBook`/classifier, not a new module or viewer.
 
 ## Runtime dependencies
 
-PDF needs poppler (`pdftocairo`, `pdfinfo`, `pdftotext`); video needs `ffmpeg`
+SQLite files need the system's `libsqlite3`. PDF needs poppler (`pdftocairo`,
+`pdfinfo`, `pdftotext`) for its fallback and pipe mode; video needs `ffmpeg`
 and `ffprobe`. Keep these optional, the tool should degrade gracefully when a
 backend is missing.
 
@@ -80,4 +81,5 @@ while the tag said 0.6.3.
 ## Scope
 
 sucher aims to be a fast, good-looking terminal viewer for awkward-in-a-browser
-files. Keep dependencies lean and the startup path quick.
+files. Keep the startup path quick, and add no dependency for a part of a library
+that can be written here (ADR 0023).

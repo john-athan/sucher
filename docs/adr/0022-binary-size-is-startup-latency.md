@@ -3,6 +3,8 @@
 Status: accepted
 Date: 2026-09-13
 
+Amended by ADR 0023: the libraries named here are now own code in `src/`.
+
 Amends ADR 0015 (pdfium embedding) and ADR 0016 (DuckDB bundling).
 
 ## Context

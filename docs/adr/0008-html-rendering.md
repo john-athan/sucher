@@ -2,6 +2,8 @@
 
 Status: **Accepted, 2026-07-09**
 
+Amended by ADR 0023: the libraries named here are now own code in `src/`.
+
 ## Context
 
 `.html` / `.htm` files fell through `classify` to `Format::Text` (they have a

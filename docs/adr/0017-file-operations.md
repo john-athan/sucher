@@ -3,6 +3,8 @@
 Status: accepted (implemented)
 Date: 2026-08-07
 
+Amended by ADR 0023: the libraries named here are now own code in `src/`.
+
 ## Context
 
 Sucher is a *viewfinder*: it frames files, it does not change them. Every ADR so

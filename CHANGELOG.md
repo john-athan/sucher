@@ -6,6 +6,18 @@ versioning while pre-1.0 (breaking changes may land in minor releases).
 
 ## [Unreleased]
 
+### Changed
+- Far fewer dependencies (ADR 0023). What sucher used a part of is now own code: archive, spreadsheet, XML, HTML, Markdown, JSON, TOML and mail readers, search, the terminal layer and graphics output, the PDFium, SQLite and trash bindings. Left are `image` and `resvg`, plus `crossterm` and `trash` on Windows
+- SQLite files are read with the system's `libsqlite3` instead of a bundled engine, so `soundex` is gone from the `:` prompt and the math functions are there
+- A zip lists entries that are encrypted or packed with a method other than deflate, instead of failing
+- On Linux, a file that can only be trashed by copying it to another device is refused and stays where it is
+
+### Fixed
+- PDF pages are drawn by PDFium again. The binding asked for a symbol the pinned library does not have, so every PDF went through poppler, and failed without it
+- A `SIGTERM`, `SIGHUP`, `SIGINT` or `SIGQUIT` gives the terminal back instead of leaving it raw
+- A terminal that does not answer the graphics query no longer leaves echo off
+- A crafted `.msg` cannot collect more attachment bytes than the decode limit
+
 ## [0.9.13] - 2026-12-24
 
 ### Fixed

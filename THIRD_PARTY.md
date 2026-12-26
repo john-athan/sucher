@@ -1,6 +1,6 @@
 # Third-party material in sucher
 
-sucher is MIT licensed and every line of its source was written for this project.
+sucher is MIT licensed and its source was written for this project.
 This file records the material in the repository that originated elsewhere, so
 the attribution obligations that come with it are visible rather than implied.
 
@@ -12,7 +12,7 @@ release by `cargo about`. The permitted license set is enforced in CI by
 
 ## Native libraries loaded at runtime
 
-Two libraries are neither written here nor linked into the binary: sucher
+Some libraries are neither written here nor linked into the binary: sucher
 `dlopen`s them at first use (ADR 0022), so `cargo about` does not see them and
 their notices are not in `THIRD_PARTY_LICENSES.md`. They are recorded here
 instead, because a package that installs one alongside the binary is
@@ -23,9 +23,30 @@ redistributing it.
 | libpdfium | [bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) builds of [PDFium](https://pdfium.googlesource.com/pdfium/) | Apache-2.0 (PDFium is BSD-3-Clause, Copyright 2014 The PDFium Authors) | PDF page rendering (ADR 0015) |
 | libduckdb | [duckdb/duckdb](https://github.com/duckdb/duckdb) | MIT, Copyright 2018-2025 Stichting DuckDB Foundation | Parquet, JSONL and DuckDB files (ADR 0016) |
 
-Both are fetched as pinned, SHA-256-verified release assets by
+SQLite is the third: the system's own `libsqlite3`, which sucher neither ships
+nor installs.
+
+The first two are fetched as pinned, SHA-256-verified release assets by
 [`build.rs`](build.rs), never vendored into this repository. Homebrew takes
 libduckdb from the `duckdb` formula rather than installing its own copy.
+
+## Behaviour and data taken from libraries
+
+sucher's own readers and widgets replaced libraries (ADR 0023) and were written
+to behave like them, with the library as the test oracle. Where they follow its
+names, rules or tables:
+
+| Code | Follows | License |
+| --- | --- | --- |
+| `src/ui/` | [ratatui](https://github.com/ratatui/ratatui) names and rendering | MIT, Copyright 2016-2022 Florian Dehau, 2023-2026 The Ratatui Developers |
+| `src/ui/width.rs`, `src/ui/tables.rs` | tables generated from [unicode-width](https://github.com/unicode-rs/unicode-width) and the Unicode Character Database | MIT OR Apache-2.0; Unicode License v3 |
+| `src/term/` | [crossterm](https://github.com/crossterm-rs/crossterm) names and input parsing | MIT, Copyright 2019 Timon |
+| `src/gfx/` | [ratatui-image](https://github.com/benjajaja/ratatui-image) terminal detection and protocol framing | MIT, Copyright Benjamin Große |
+| `src/walk/` | ignore rules as [ripgrep](https://github.com/BurntSushi/ripgrep)'s `ignore` and `globset` apply them | MIT OR Unlicense, Copyright Andrew Gallant |
+| `src/cmark/` | the events and extension rules of [pulldown-cmark](https://github.com/pulldown-cmark/pulldown-cmark) | MIT, Copyright 2015 Google Inc. |
+| `src/sheets/` | cell values as [calamine](https://github.com/tafia/calamine) reports them | MIT, Copyright 2016 Johann Tuffe |
+| `src/cmark/entities.rs`, `src/htmldom/entities.rs` | the named character references of the [HTML standard](https://html.spec.whatwg.org/) | CC-BY-4.0, Copyright WHATWG |
+| `src/mime/tables.rs` | single byte charsets of the [Encoding standard](https://encoding.spec.whatwg.org/) | CC-BY-4.0, Copyright WHATWG |
 
 ## Color palettes
 

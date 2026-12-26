@@ -1,5 +1,6 @@
 # cargo-deny configuration. See https://embarkstudios.github.io/cargo-deny/
-# Checked in CI (`cargo deny check`) as a supply-chain gate.
+# Checked in CI (`cargo deny check`) as a supply-chain gate. The tree is small on
+# purpose (ADR 0023): `image`, `resvg`, and two Windows-only crates.
 
 [advisories]
 # Fail on any dependency with a known RustSec advisory or that has been yanked.
@@ -10,35 +11,18 @@ unmaintained = "workspace"
 ignore = []
 
 [licenses]
-# Permissive/weak-copyleft licenses present in the dependency tree. cargo-deny
-# evaluates SPDX expressions, so an "A OR B" dep passes if either is allowed.
+# The permissive licences present in the tree, and no spare ones: a new licence
+# is a decision. cargo-deny evaluates SPDX expressions, so an "A OR B" dep passes
+# if either is allowed.
 allow = [
     "MIT",
-    "MIT-0",
     "Apache-2.0",
     "BSD-2-Clause",
     "BSD-3-Clause",
-    # ISC: permissive, OSI-approved, MIT-equivalent. Pulled in via `libloading`
-    # (pdfium-render's runtime `dlopen`, ADR 0015).
-    "ISC",
     "Zlib",
     "0BSD",
     "Unlicense",
-    "CC0-1.0",
-    "BSL-1.0",
-    "MPL-2.0",
-    "WTFPL",
-    "NCSA",
-    "Unicode-DFS-2016",
     "Unicode-3.0",
-    "bzip2-1.0.6",
-    # CDLA-Permissive-2.0: a permissive, OSI-friendly data license, used by
-    # `webpki-roots`. It reaches the tree only through libduckdb-sys's
-    # non-optional *build* dependency on `reqwest` (ADR 0016), a download path
-    # that is `#[cfg(not(feature = "bundled"))]`, i.e. dead code in our `bundled`
-    # build (DuckDB is compiled from the vendored `duckdb.tar.gz`, never fetched).
-    # It is compiled at build time only and is not linked into the binary.
-    "CDLA-Permissive-2.0",
 ]
 confidence-threshold = 0.8
 

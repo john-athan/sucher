@@ -2,6 +2,8 @@
 
 Status: **Accepted, 2026-09-09**
 
+Amended by ADR 0023: the libraries named here are now own code in `src/`.
+
 ## Context
 
 A saved message is one of the files this tool exists for: it arrives as an

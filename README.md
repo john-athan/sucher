@@ -232,6 +232,7 @@ These are only needed for the formats that shell out to them:
 
 | For | Needs | macOS |
 |-----|-------|-------|
+| SQLite files | the system's `libsqlite3` | part of macOS |
 | PDF (fallback) | poppler (`pdftocairo`, `pdfinfo`, `pdftotext`) | `brew install poppler` |
 | Video | `ffmpeg`, `ffprobe` | `brew install ffmpeg` |
 
