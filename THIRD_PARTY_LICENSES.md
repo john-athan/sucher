@@ -16,7 +16,7 @@ dependency graph is listed in `THIRD_PARTY.md`.
 
 | License | Crates |
 | --- | --- |
-| MIT License | 221 |
+| MIT License | 218 |
 | Unicode License v3 | 5 |
 | Apache License 2.0 | 4 |
 | BSD 3-Clause "New" or "Revised" License | 4 |
@@ -3479,7 +3479,7 @@ SOFTWARE.
 
 ### MIT License
 
-Used by `adler2 2.0.1`, `encodify 1.0.2`, `fast-float2 0.2.4`, `hashify 0.3.2`, `indoc 2.0.8`, `itoa 1.0.19`, `linux-raw-sys 0.12.1`, `mail-parser 1.0.6`, `once_cell 1.21.4`, `proc-macro2 1.0.107`, `quote 1.0.47`, `rustix 1.1.6`, `rustversion 1.0.23`, `semver 1.0.28`, `serde 1.0.230`, `serde_core 1.0.230`, `syn 2.0.119`, `syn 3.0.10`, `thiserror-impl 2.0.21`, `thiserror 2.0.21`, `typed-path 0.13.0`, `unicode-ident 1.0.27`
+Used by `adler2 2.0.1`, `fast-float2 0.2.4`, `indoc 2.0.8`, `itoa 1.0.19`, `linux-raw-sys 0.12.1`, `once_cell 1.21.4`, `proc-macro2 1.0.107`, `quote 1.0.47`, `rustix 1.1.6`, `rustversion 1.0.23`, `semver 1.0.28`, `serde 1.0.230`, `serde_core 1.0.230`, `syn 2.0.119`, `syn 3.0.10`, `thiserror-impl 2.0.21`, `thiserror 2.0.21`, `typed-path 0.13.0`, `unicode-ident 1.0.27`
 
 ```
 Permission is hereby granted, free of charge, to any

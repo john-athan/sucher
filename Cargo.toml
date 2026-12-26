@@ -70,7 +70,6 @@ libloading = { version = "0.9", optional = true }
 # auto-install over the network on first use, breaking sucher's offline guarantee.
 # rusqlite is the SQLite-native engine, fully static and offline (ADR 0016).
 rusqlite = { version = "0.44", features = ["bundled"], optional = true }
-mail-parser = { version = "1.0.0", features = ["full_encoding"] }
 
 [[bin]]
 name = "sucher"

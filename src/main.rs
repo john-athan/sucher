@@ -41,6 +41,7 @@ mod lineedit;
 mod markdown;
 mod marks;
 mod media;
+mod mime;
 mod pdf;
 mod pdfium;
 mod plain;

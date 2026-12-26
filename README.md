@@ -107,7 +107,7 @@ real pixels where one is available.
 | Presentation | `.pptx` | unzip + streaming XML (slide text) → markdown renderer |
 | E-book | `.epub` | unzip + spine order → HTML → markdown renderer |
 | Notebook | `.ipynb` | JSON cells → markdown + code + outputs (images to gallery) |
-| Email | `.eml` `.msg` | [`mail-parser`](https://crates.io/crates/mail-parser) (MIME) or [`cfb`](https://crates.io/crates/cfb) (Outlook) → markdown renderer |
+| Email | `.eml` `.msg` | own MIME reader or own compound file reader (Outlook) → markdown renderer |
 | Keynote | `.key` | embedded QuickLook preview image → graphics |
 | Archive | `.zip` `.tar` `.tar.gz` `.tgz` `.gz` | navigable table of contents (folders + path + size); no extraction |
 | Binary | unrecognized non-text files | scrolling canonical hexdump (`offset │ hex │ ASCII`) |

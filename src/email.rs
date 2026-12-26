@@ -1,6 +1,6 @@
 // Email messages -> markdown (ADR 0021). Two containers, one output:
 //
-//   .eml  RFC 5322 / MIME, parsed with `mail-parser` (multipart, base64 and
+//   .eml  RFC 5322 / MIME, parsed by [`crate::mime`] (multipart, base64 and
 //         quoted-printable transfer encodings, RFC 2047 encoded words, 40+
 //         charsets). The HTML body, when the message has one, goes through the
 //         shared HTML reducer (`html::markdown_from_str`), so a marketing mail
@@ -16,7 +16,7 @@
 // whatever `cfb` can open, everything else is parsed as RFC 5322.
 
 use crate::cfb;
-use mail_parser::{AddressList, Message, MessageParser, MessagePart, PartKind};
+use crate::mime::{self, Body, Mailbox, Message};
 use std::io::{Read, Seek};
 use std::path::PathBuf;
 
@@ -111,74 +111,53 @@ fn read_message(path: &str) -> Result<Vec<u8>, String> {
 // ---------------------------------------------------------------- .eml (MIME)
 
 fn eml_mail(raw: &[u8]) -> Result<Mail, String> {
-    let m = MessageParser::default()
-        .parse(raw)
-        .ok_or_else(|| "not a readable email message".to_string())?;
+    let m = mime::parse(raw).ok_or_else(|| "not a readable email message".to_string())?;
     Ok(mail_from_message(&m))
 }
 
 /// PURE, unit-tested: the whole .eml path minus the file read.
 fn mail_from_message(m: &Message) -> Mail {
     Mail {
-        subject: m.subject().unwrap_or_default().to_string(),
+        subject: m.subject().unwrap_or_default(),
         from: addresses(m.from()),
         to: addresses(m.to()),
         cc: addresses(m.cc()),
         // RFC 3339 rather than the raw header: unambiguous, and it costs no
         // date-formatting dependency.
-        date: m.date().map(|d| d.to_rfc3339()).unwrap_or_default(),
+        date: m.date().unwrap_or_default(),
         body: body_markdown(m),
-        attachments: attached_parts(m)
+        attachments: m
+            .attachments()
             .into_iter()
             .map(|p| {
-                let name = p.attachment_name().unwrap_or("(unnamed)").to_string();
+                let name = p.name().unwrap_or("(unnamed)").to_string();
                 (name, p.decoded_len() as u64)
             })
             .collect(),
     }
 }
 
-/// Every part 0.11 listed as an attachment. 1.0 follows RFC 8621 and keeps an
-/// image shown in a body out of `attachments()`, so a no-disposition PNG in a
-/// mixed message would vanish from the listing and the gallery; add every
-/// binary part back, in document order.
-fn attached_parts<'a>(m: &'a Message<'a>) -> Vec<MessagePart<'a>> {
-    let listed: Vec<_> = m.attachments().map(|p| p.id()).collect();
-    m.parts()
-        .filter(|p| {
-            !p.is_multipart()
-                && (listed.contains(&p.id())
-                    || matches!(p.kind(), PartKind::Binary | PartKind::InlineBinary))
-        })
-        .collect()
-}
-
 /// The body as markdown: a real HTML part is reduced by the shared HTML
 /// reducer, otherwise the plain-text part is taken as written (its `>` quoting
-/// then renders as blockquotes). `body_html` synthesises HTML from a text-only
-/// message, so the choice is made on the part's own type, not on its presence.
+/// then renders as blockquotes).
 fn body_markdown(m: &Message) -> String {
-    if m.html_body()
-        .next()
-        .is_some_and(|p| matches!(p.kind(), PartKind::Html))
-        && let Some(html) = m.body_html(0)
-    {
-        return crate::html::markdown_from_str(&html);
+    match m.body() {
+        Body::Html(html) => crate::html::markdown_from_str(&html),
+        Body::Text(text) => text,
     }
-    m.body_text(0).unwrap_or_default().into_owned()
 }
 
 /// One header's addresses as `Name <addr>, …`. Groups are flattened; an address
 /// with no display name shows bare.
-fn addresses(a: Option<AddressList>) -> String {
-    let Some(a) = a else {
-        return String::new();
-    };
-    a.mailboxes()
+fn addresses(a: Vec<Mailbox>) -> String {
+    a.iter()
         .map(|addr| {
             match (
-                addr.name().map(str::trim).filter(|s| !s.is_empty()),
-                addr.address(),
+                addr.name
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty()),
+                addr.address.as_deref(),
             ) {
                 (Some(n), Some(e)) => format!("{n} <{e}>"),
                 (Some(n), None) => n.to_string(),
@@ -195,20 +174,16 @@ fn addresses(a: Option<AddressList>) -> String {
 /// A part with no file name is named after its subtype (`image/png` →
 /// `part3.png`) so the extension gate still recognises it.
 fn eml_media(raw: &[u8]) -> Vec<(String, Vec<u8>)> {
-    let Some(m) = MessageParser::default().parse(raw) else {
+    let Some(m) = mime::parse(raw) else {
         return Vec::new();
     };
-    attached_parts(&m)
+    m.attachments()
         .into_iter()
         .enumerate()
-        .filter(|(_, p)| matches!(p.kind(), PartKind::Binary | PartKind::InlineBinary))
+        .filter(|(_, p)| p.is_binary())
         .map(|(i, p)| {
-            let name = p.attachment_name().map(str::to_string).unwrap_or_else(|| {
-                let sub = p
-                    .content_type()
-                    .and_then(|c| c.subtype())
-                    .unwrap_or("bin")
-                    .to_ascii_lowercase();
+            let name = p.name().map(str::to_string).unwrap_or_else(|| {
+                let sub = p.subtype().unwrap_or("bin");
                 format!("part{i}.{sub}")
             });
             (name, p.decoded().into_owned())
@@ -245,8 +220,7 @@ fn msg_mail<F: Read + Seek>(mut c: cfb::CompoundFile<F>) -> Result<Mail, String>
     // them at all, sent items often don't). Reuse the RFC 5322 date parser we
     // already link rather than growing a second one here.
     let date = prop(&mut c, "/", P_TRANSPORT_HEADERS)
-        .and_then(|h| MessageParser::default().parse(h.as_bytes())?.date())
-        .map(|d| d.to_rfc3339())
+        .and_then(|h| mime::parse(h.as_bytes())?.date())
         .unwrap_or_default();
     let body = match prop(&mut c, "/", P_BODY_HTML) {
         Some(html) if !html.trim().is_empty() => crate::html::markdown_from_str(&html),
