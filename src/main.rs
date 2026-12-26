@@ -26,6 +26,7 @@ mod email;
 mod epub;
 mod fileop;
 mod format;
+mod gfx;
 mod git;
 mod hex;
 mod highlight;

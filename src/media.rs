@@ -1,4 +1,4 @@
-// Shared pixel-display pane built on ratatui-image. Queries the terminal once
+// Shared pixel-display pane drawn by `crate::gfx`. Queries the terminal once
 // for its graphics protocol (kitty / iterm2 / sixel, with unicode-halfblock
 // fallback) and renders DynamicImages into a ratatui area. Used by the image,
 // PDF, video, and Keynote viewers, plus the directory browser's preview pane.
@@ -11,13 +11,11 @@
 // place; the per-frame protocol re-encode, the real cost, happens only on an
 // actual frame change and only while such a pane is on screen.
 
+use crate::gfx::{Picker, StatefulImage, StatefulProtocol};
 use image::codecs::gif::GifDecoder;
 use image::{AnimationDecoder, DynamicImage, ImageDecoder};
 use ratatui::Frame as RtFrame;
 use ratatui::layout::Rect;
-use ratatui_image::picker::Picker;
-use ratatui_image::protocol::StatefulProtocol;
-use ratatui_image::{Resize, StatefulImage};
 use std::fs::File;
 use std::io::{self, BufReader};
 use std::path::Path;
@@ -131,8 +129,7 @@ impl ImagePane {
 
     pub fn render(&mut self, f: &mut RtFrame, area: Rect) {
         if let Some(p) = self.proto.as_mut() {
-            let widget = StatefulImage::<StatefulProtocol>::default().resize(Resize::Fit(None));
-            f.render_stateful_widget(widget, area, p);
+            f.render_stateful_widget(StatefulImage, area, p);
         }
     }
 }
