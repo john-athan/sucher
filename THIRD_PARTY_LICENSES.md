@@ -1465,7 +1465,7 @@ SOFTWARE.
 
 ### MIT License
 
-Used by `sucher 0.9.13`
+Used by `sucher 0.10.0`
 
 ```
 MIT License

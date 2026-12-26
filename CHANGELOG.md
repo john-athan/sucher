@@ -6,6 +6,8 @@ versioning while pre-1.0 (breaking changes may land in minor releases).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-26
+
 ### Changed
 - Far fewer dependencies (ADR 0023). What sucher used a part of is now own code: archive, spreadsheet, XML, HTML, Markdown, JSON, TOML and mail readers, search, the terminal layer and graphics output, the PDFium, SQLite and trash bindings. Left are `image` and `resvg`, plus `crossterm` and `trash` on Windows
 - SQLite files are read with the system's `libsqlite3` instead of a bundled engine, so `soundex` is gone from the `:` prompt and the math functions are there
