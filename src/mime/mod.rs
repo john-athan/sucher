@@ -6,7 +6,7 @@
 //! Mail comes from strangers: nesting, part and header counts are capped and
 //! nothing recurses.
 
-mod charset;
+pub(crate) mod charset;
 mod date;
 mod fields;
 mod tables;

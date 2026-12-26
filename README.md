@@ -7,7 +7,6 @@
 [![CI](https://github.com/john-athan/sucher/actions/workflows/ci.yml/badge.svg)](https://github.com/john-athan/sucher/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Made with Rust](https://img.shields.io/badge/Rust-stable-orange.svg?logo=rust)](https://www.rust-lang.org)
-[![Built with ratatui](https://img.shields.io/badge/TUI-ratatui-7dd3fc.svg)](https://ratatui.rs)
 
 A fast terminal viewer for the files that are awkward to open in a browser:
 **markdown, spreadsheets, data files (Parquet, JSONL, SQLite, DuckDB), PDF,
@@ -53,7 +52,7 @@ real pixels where one is available.
   two-pane navigator: live preview pane, fuzzy filter, and `Enter` opens the
   selection in its viewer, then drops you back where you were.
 - **Recursive search** (`S`), find files anywhere below the current directory,
-  streamed live as they're found (ripgrep's own walker, `.gitignore`-aware). The
+  streamed live as they're found (a parallel, `.gitignore`-aware walk). The
   same smart query as the filter, plus `content:` to grep *inside* files, and
   every hit renders in the preview pane as the **actual framed file** (the PDF
   page, the image, the spreadsheet grid), not a grey line of text.
@@ -77,8 +76,7 @@ real pixels where one is available.
   network.
 - **Real graphics**, images, rasterised SVGs, PDF pages, video frames, and
   Keynote previews render as actual pixels via the kitty / iTerm2 / sixel
-  protocols (with a Unicode half-block fallback), through
-  [`ratatui-image`](https://crates.io/crates/ratatui-image).
+  protocols (with a Unicode half-block fallback).
 - **Real typography in pipe mode**, `s --plain doc.md` emits the kitty
   text-sizing protocol so headings render *larger* on supporting terminals;
   detected at runtime, with graceful fallback.
@@ -89,17 +87,17 @@ real pixels where one is available.
 
 | Category | Extensions | Backend |
 |----------|-----------|---------|
-| Markdown | `.md` `.markdown` `.mdx` | [`pulldown-cmark`](https://crates.io/crates/pulldown-cmark) |
-| HTML | `.html` `.htm` `.xhtml` | [`html5ever`](https://crates.io/crates/html5ever) DOM walk → markdown renderer |
+| Markdown | `.md` `.markdown` `.mdx` | own CommonMark parser with the GFM extensions |
+| HTML | `.html` `.htm` `.xhtml` | own HTML5 parser, DOM walk → markdown renderer |
 | Text / source | code, `.txt` `.log`, config files, extension-less UTF-8 text | syntax-highlighted text viewer (no soft-wrap; pan + search) |
 | Name-keyed types | `Dockerfile` (also `Dockerfile.dev`, `web.dockerfile`), `Makefile`, `.gitignore`, `.env` | recognised by file NAME rather than extension, then highlighted like any source file |
 | Spreadsheet | `.xlsx`, `.xlsm` | streaming reader (own zip and XML readers) on a worker thread |
-| Spreadsheet | `.xls`, `.ods`, `.xlsb`, `.csv`, `.tsv` | [`calamine`](https://crates.io/crates/calamine) (eager); csv/tsv parsed into the grid |
+| Spreadsheet | `.xls`, `.ods`, `.xlsb`, `.csv`, `.tsv` | own readers (eager); csv/tsv parsed into the grid |
 | Data (columnar) | `.parquet` `.pq` | **DuckDB**, loaded at runtime (`read_parquet`) |
 | Data (line JSON) | `.jsonl` `.ndjson` | DuckDB (`read_json_auto`) |
-| Data (SQLite) | `.sqlite` `.sqlite3` `.db` `.db3` | [`rusqlite`](https://crates.io/crates/rusqlite) bundled libsqlite (read-only); each table a sheet |
+| Data (SQLite) | `.sqlite` `.sqlite3` `.db` `.db3` | the system's `libsqlite3`, loaded at runtime (read-only); each table a sheet |
 | Data (DuckDB) | `.duckdb` `.ddb` | DuckDB `ATTACH` (read-only); each table a sheet |
-| PDF | `.pdf` | [pdfium](https://crates.io/crates/pdfium-render) (Chrome's engine) → graphics, poppler `pdftocairo` fallback |
+| PDF | `.pdf` | PDFium (Chrome's engine) → graphics, poppler `pdftocairo` fallback |
 | Image | `.png` `.jpg` `.jpeg` `.gif` `.webp` `.bmp` `.tiff` `.tif` `.ico` | [`image`](https://crates.io/crates/image) → graphics |
 | SVG | `.svg` | [`resvg`](https://crates.io/crates/resvg) rasteriser → picture above scrolling source |
 | Video | `.mp4` `.mov` `.mkv` `.webm` `.avi` `.m4v` | streaming `ffmpeg` pipe → graphics |
@@ -131,7 +129,7 @@ The files most technical users live in, **Parquet, newline-delimited JSON,
 SQLite and DuckDB databases**, open in the same grid as spreadsheets, backed by
 two native engines behind one interface: **DuckDB**, resolved at runtime from a
 sidecar library rather than linked in, reads Parquet/JSONL/DuckDB, and
-**rusqlite**'s statically-bundled libsqlite reads SQLite. Real column names sit
+the system's **libsqlite3** reads SQLite. Real column names sit
 in the header (not `A`/`B`/`C`),
 DuckDB's canonical text gives correct ISO dates and timestamps (NULL renders
 blank), and a database opens **read-only** with each table as its own sheet,
@@ -162,13 +160,13 @@ It's **lazy and uncapped.** The grid windows rows on demand (`LIMIT`/`OFFSET`
 plus a prefetch cache) and reads the schema from `DESCRIBE`, which doesn't
 execute the query, so a file opens instantly regardless of size and scrolls to
 the end with **no row cap**, unlike the streaming `.xlsx`/CSV backends. And it's
-**fully offline**: rusqlite is compiled in statically, DuckDB has extension
+**fully offline**: SQLite loads no extensions, DuckDB has extension
 autoinstall/autoload disabled once loaded, and neither ever reaches for the
 network, in keeping with sucher's local-viewer identity.
 
 Data files sit behind the **default-on `data` Cargo feature**, which adds the
-rusqlite engine plus a small `dlopen` binding, about 2 MB on the release
-binary. DuckDB itself isn't linked in: `duckdyn.rs` loads `libduckdb.dylib` (or
+two runtime bindings, well under 1 MB on the
+release binary. DuckDB itself isn't linked in: `duckdyn.rs` loads `libduckdb.dylib` (or
 `.so`/`.dll`) at runtime, the same way the fast PDF path loads pdfium below. A
 `cargo build` stages the pinned 1.x library beside the binary, and the Homebrew
 formula installs that copy into its own `libexec`; a plain
@@ -391,10 +389,10 @@ one more that only makes sense across files:
 - `content:` (aliases `contains:` / `grep:`), a literal substring to find
   *inside* files, e.g. `content:TODO ext:rs`. Matching is **smart-case**
   (case-insensitive unless you type an uppercase letter) and each hit shows the
-  matching `line: text`. Powered by ripgrep's own line searcher, so binary files
+  matching `line: text`. Files are read in pieces, so binary files
   are skipped and huge files stream rather than load.
 
-The walk uses ripgrep's parallel directory walker: it honours `.gitignore`, skips
+The walk runs on several threads: it honours `.gitignore`, skips
 dotfiles unless `.` toggled them on, and caps at 5000 hits (surfaced in the
 status line). Because every result flows through the same preview pane, a hit is
 shown as the **real rendered file**, the differentiator over `fd`/`rg`/`fzf`.
@@ -532,7 +530,7 @@ design that a native remote source would have to extend.
 main.rs        dispatch by format; TTY → TUI, pipe → text dump
 format.rs      single classification registry (one source of truth)
 dir.rs         directory browser (list + live preview), opens files via main
-search.rs      recursive/streaming/content-aware search engine (ignore + grep)
+search.rs      recursive/streaming/content-aware search engine (own walker and literal search)
 query.rs       the smart-query parser both `/` and `S` share (terms + predicates)
 typeahead.rs   timed type-to-select session, so a bound key stays a motion
 marks.rs       the browser's global multi-select set (pure, no filesystem)
@@ -544,24 +542,33 @@ markdown.rs    parse → logical lines + TOC + links; width-aware wrap/layout
 tui.rs         markdown TUI (scroll / TOC / search / clickable links)
 text.rs        source/plain-text TUI (highlight, no wrap, pan + search)
 plain.rs       one-shot markdown renderer (kitty text-sizing in pipe mode)
-sheet.rs       grid UI over a `Book` (eager calamine, streaming xlsx, or lazy data)
+sheet.rs       grid UI over a `Book` (eager readers, streaming xlsx, or lazy data)
 xlsx.rs        background streaming .xlsx reader (own zip and XML readers), capped
-data.rs        data files via DuckDB (Parquet/JSONL/DuckDB) + rusqlite (SQLite) + SQL prompt
+data.rs        data files via DuckDB (Parquet/JSONL/DuckDB) + SQLite + SQL prompt
 pdf.rs         pdfium page raster (poppler fallback) + prefetch/cache, sized to the display
 pdfium.rs      runtime-loaded pdfium service thread (one parse, resident doc)
 imgview.rs     image viewer
 svg.rs         resvg rasteriser + split image/source viewer
 video.rs       streaming ffmpeg pipe + background decoder, paced w/ frame-drop
-html.rs        .html → markdown via html5ever DOM walk (reuses the renderer)
+html.rs        .html → markdown via a DOM walk (reuses the renderer)
 docx.rs        .docx → markdown (reuses the markdown renderer)
 pptx.rs        .pptx slide text → markdown (reuses the markdown renderer)
 epub.rs        .epub spine → HTML → markdown (reuses html.rs + the renderer)
 ipynb.rs       .ipynb JSON cells → markdown + code + outputs (reuses the renderer)
+arc/           zip, gzip, inflate and tar readers
+cfb.rs         compound file reader (.msg, .xls)
+xml.rs         XML pull reader
+json.rs toml.rs  JSON and TOML parsers
+cmark/ htmldom/  CommonMark and HTML5 parsers
+mime/          MIME mail reader
+sheets/        .xls, .ods and .xlsb readers
+walk/          parallel directory walk and literal content search
+ui/ term/ gfx/ cell buffer and widgets, terminal I/O, terminal graphics
 email.rs       .eml MIME / .msg Outlook properties → markdown (reuses the renderer)
 keynote.rs     .key → embedded QuickLook preview image
 archive.rs     zip/tar/gz table-of-contents lister
 hex.rs         canonical hexdump viewer for binary files
-media.rs       shared graphics pane (ratatui-image protocol probe + render)
+media.rs       shared graphics pane (protocol probe + render, `gfx/`)
 config.rs      flag -> env -> file -> default resolution, into one `Config`
 theme.rs       the palettes: one source of truth for every viewer's colours
 highlight.rs   dependency-free tokenizer the text viewer colours through theme;
@@ -585,11 +592,11 @@ Design notes:
   opening is independent of total file size. Switching sheets frees the
   previous one. A row cap bounds pathological files.
 - **Three Book backends.** The grid's `Book` seam now spans three shapes, eager
-  (`MemBook`, calamine/CSV), capped-streaming (`StreamBook`, `.xlsx`), and
+  (`MemBook`, `sheets/`/CSV), capped-streaming (`StreamBook`, `.xlsx`), and
   lazy-data (`DataBook`, `data.rs`), each the right fit for its source. `DataBook`
   itself holds two native engines behind one interface: DuckDB (Parquet/JSONL/
-  DuckDB), loaded at runtime via `libloading` rather than linked in
-  (`duckdyn.rs`), and rusqlite (SQLite), statically compiled. Each format is
+  DuckDB), loaded at runtime rather than linked in
+  (`duckdyn.rs`), and the system's SQLite (`sqlite.rs`). Each format is
   read by the engine that owns it, and both stay **offline** (DuckDB extension
   autoinstall/autoload off, no runtime network either way). Data reads are
   **lazy & uncapped** (window on demand,
@@ -603,7 +610,7 @@ Design notes:
   resolved plan or a named refusal, and `execute` replays a decided list on a
   background thread with nothing left to choose. The whole matrix is unit-tested
   with no temp directory, and the confirm overlay can show the exact outcome
-  before a byte moves. `trash::delete` and `fs::rename` each sit behind a single
+  before a byte moves. `trash::delete` (own code, `trash/`) and `fs::rename` each sit behind a single
   private seam, which is what makes "sucher never permanently deletes" a property
   of the engine rather than a rule every caller has to remember.
 - **PDF renders to display size** (`pdftocairo -scale-to-x <terminal px>`)
@@ -675,7 +682,7 @@ text-sizing protocol.
   DuckDB/Parquet/JSONL backend unless a copy is already reachable beside the
   binary or in a system lib dir; see "Data files & SQL" and "Install" above for
   how to get them. `cargo install sucher --no-default-features` drops the
-  `data` feature (rusqlite plus the DuckDB binding) for a ~16 MB binary and
+  `data` feature (the SQLite and DuckDB bindings) for a slightly smaller binary and
   loses Parquet/JSONL/SQLite/DuckDB support.
 - File operations act on **whole paths only**. There is no editing, no archive
   extraction, no writing to a spreadsheet or database, no permission changes, no

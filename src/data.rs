@@ -1,6 +1,6 @@
 // Data-file backend for the grid viewer (ADR 0016): Parquet, JSONL/NDJSON,
 // SQLite, DuckDB. This is the grid's third `Book` shape, alongside the eager
-// calamine `MemBook` and the capped-streaming `StreamBook`.
+// eager `MemBook` and the capped-streaming `StreamBook`.
 //
 // It is NOT one engine, but two native engines behind ONE `Book::Data` seam,
 // *native-engine-per-source*, not a hybrid of interchangeable libraries (ADR

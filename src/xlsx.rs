@@ -1,6 +1,6 @@
 // Streaming .xlsx reader for large workbooks.
 //
-// calamine materializes a whole sheet before returning, fatal for multi-
+// `crate::sheets` materialises a whole sheet before returning, fatal for multi-
 // hundred-MB files. Here we stream <row> elements with `crate::xml` on a worker
 // thread, appending to a shared buffer the UI reads live, and stop at a row
 // cap. Only the prefix of each (huge) sheet XML is decompressed, so opening is

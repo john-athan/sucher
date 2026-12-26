@@ -2,9 +2,10 @@
 //   * xlsx/xlsm  -> streaming reader on a background thread (xlsx.rs), so even
 //                   multi-hundred-MB workbooks open instantly and stay
 //                   responsive while rows load (capped).
-//   * xls/ods/xlsb -> calamine, loaded eagerly (these are typically small).
+//   * xls/ods/xlsb -> `crate::sheets`, loaded eagerly (these are typically small).
 // The grid renders only the visible window and tracks the cursor.
 
+use crate::sheets::{Data, ExcelDateTime, open_workbook_auto};
 use crate::term::event::{self, Event, KeyCode, KeyEventKind};
 use crate::ui::layout::{Constraint, Direction, Layout, Rect};
 use crate::ui::style::{Color, Modifier, Style};
@@ -12,7 +13,6 @@ use crate::ui::text::{Line, Span};
 use crate::ui::widgets::Paragraph;
 use crate::ui::{DefaultTerminal, Frame};
 use crate::xlsx::StreamBook;
-use calamine::{Data, ExcelDateTime, Reader, open_workbook_auto};
 use std::fs::File;
 use std::io::{self, Read};
 use std::time::Duration;
@@ -20,7 +20,7 @@ use std::time::Duration;
 const COL_W: u16 = 14;
 const GUTTER: u16 = 6;
 
-// ---- calamine-backed eager book (xls/ods/xlsb) ----
+// ---- eager book (xls/ods/xlsb) ----
 
 struct MemSheet {
     name: String,
@@ -65,7 +65,7 @@ fn clock(h: u32, m: u32, s: u32) -> String {
     }
 }
 
-// calamine's own conversion already applies the 1900 leap-year bug and the 1904
+// The reader's own conversion already applies the 1900 leap-year bug and the 1904
 // epoch, so the serial is not re-derived here. Milliseconds are dropped: Excel
 // shows none unless the format asks, and rounding would carry into the minute.
 fn fmt_excel(dt: &ExcelDateTime) -> String {
@@ -168,11 +168,8 @@ fn fmt_iso_duration(s: &str) -> String {
 
 impl MemBook {
     fn open(path: &str) -> Result<Self, String> {
-        // Bound calamine, which materialises the whole workbook. Prechecking the
-        // on-disk size caps a plain .xls outright; for the zip-based .ods/.xlsb
-        // it bounds only the COMPRESSED input, calamine 0.37 exposes no
-        // decompression limit, so a crafted sub-cap decompression bomb remains a
-        // residual documented in ADR 0009.
+        // The reader materialises the whole workbook. Its own caps bound what
+        // comes out (ADR 0009); this bounds what goes in.
         let len = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
         if len > crate::util::MAX_DECODE_BYTES as u64 {
             return Err(format!(
@@ -181,7 +178,7 @@ impl MemBook {
             ));
         }
         let mut wb = open_workbook_auto(path).map_err(|e| e.to_string())?;
-        let names = wb.sheet_names().to_owned();
+        let names = wb.sheet_names();
         let mut sheets = Vec::new();
         for name in names {
             let range = wb.worksheet_range(&name).map_err(|e| e.to_string())?;
@@ -344,13 +341,13 @@ impl Book {
         if lower.ends_with(".xlsx") || lower.ends_with(".xlsm") {
             Ok(Book::Stream(StreamBook::open(path)?))
         } else if lower.ends_with(".csv") {
-            // Tabular text → the eager MemBook; calamine cannot read CSV.
+            // Tabular text → the eager MemBook; the workbook readers do not take CSV.
             Ok(Book::Mem(MemBook::from_csv(path, ',')?))
         } else if lower.ends_with(".tsv") {
             Ok(Book::Mem(MemBook::from_csv(path, '\t')?))
         } else {
             // Data files (ADR 0016) route to the DuckDB backend before the final
-            // calamine fall-through; without the `data` feature they never match.
+            // workbook fall-through; without the `data` feature they never match.
             #[cfg(feature = "data")]
             if is_data_ext(&lower) {
                 return Ok(Book::Data(crate::data::DataBook::open(path)?));
@@ -584,7 +581,7 @@ pub fn dump(path: &str) -> String {
 
 /// First rows/cols of a spreadsheet for the directory preview pane, bounded and
 /// synchronous, so it never blocks on the streaming loader. csv/tsv are parsed
-/// straight from the file; other formats (xlsx/xls/ods/xlsb) go through calamine
+/// straight from the file; other formats (xlsx/xls/ods/xlsb) go through `crate::sheets`
 /// for their first worksheet only. Returns `None` on error or an empty sheet.
 pub fn preview_grid(path: &str, max_rows: usize, max_cols: usize) -> Option<Vec<Vec<String>>> {
     let lower = path.to_lowercase();
@@ -618,20 +615,16 @@ pub fn preview_grid(path: &str, max_rows: usize, max_cols: usize) -> Option<Vec<
         parse_delimited(&String::from_utf8_lossy(&bytes), delim)
     } else if lower.ends_with(".xlsx") || lower.ends_with(".xlsm") {
         // Bounded, synchronous first-rows read, never materialises the whole
-        // sheet the way calamine's `worksheet_range` would (ADR 0009).
+        // sheet the way `worksheet_range` would (ADR 0009).
         crate::xlsx::preview_rows(path, max_rows, max_cols).ok()?
     } else {
-        // xls/ods/xlsb via calamine, which materialises the whole sheet. Precheck
-        // the on-disk size: a plain .xls is bounded outright; for the zip-based
-        // .ods/.xlsb this bounds only the COMPRESSED input, since calamine 0.35
-        // exposes no decompression limit, a sub-cap bomb is a residual noted in
-        // ADR 0009.
+        // xls/ods/xlsb, which materialise the whole sheet (ADR 0009).
         let len = std::fs::metadata(path).ok()?.len();
         if len > crate::util::MAX_DECODE_BYTES as u64 {
             return None;
         }
         let mut wb = open_workbook_auto(path).ok()?;
-        let name = wb.sheet_names().first()?.clone();
+        let name = wb.sheet_names().into_iter().next()?;
         let range = wb.worksheet_range(&name).ok()?;
         range
             .rows()
@@ -1045,12 +1038,12 @@ fn truncate(s: &str, max: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::{fmt_cell, parse_delimited, preview_grid};
-    use calamine::{Data, ExcelDateTime, ExcelDateTimeType};
+    use crate::sheets::{Data, ExcelDateTime, ExcelDateTimeType};
     use std::io::Write;
 
     #[test]
     fn error_cells_show_the_excel_code() {
-        use calamine::CellErrorType;
+        use crate::sheets::CellErrorType;
         assert_eq!(fmt_cell(&Data::Error(CellErrorType::Div0)), "#DIV/0!");
         assert_eq!(fmt_cell(&Data::Error(CellErrorType::NA)), "#N/A");
     }
@@ -1131,7 +1124,7 @@ mod tests {
 
     #[test]
     fn preview_grid_reads_and_caps_xlsx() {
-        // Routes through the bounded xlsx::preview_rows, not calamine's full
+        // Routes through the bounded xlsx::preview_rows, not the full
         // materialisation. sample.xlsx sheet1 is 5x4.
         let g = preview_grid("samples/sample.xlsx", 3, 2).expect("some rows");
         assert_eq!(g.len(), 3, "row cap");

@@ -51,6 +51,7 @@ mod pptx;
 mod query;
 mod search;
 mod sheet;
+mod sheets;
 #[cfg(feature = "data")]
 mod sqlite;
 mod svg;

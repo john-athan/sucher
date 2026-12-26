@@ -8,7 +8,7 @@ use super::tables::{BIG5_OVERRIDES, GB18030_OVERRIDES, LABELS};
 const BAD: char = '\u{FFFD}';
 
 #[derive(Clone, Copy, Default)]
-pub(super) enum Charset {
+pub(crate) enum Charset {
     /// Also for a missing or unknown label.
     #[default]
     Utf8,
@@ -31,7 +31,7 @@ pub(super) enum Charset {
 }
 
 impl Charset {
-    pub(super) fn from_label(label: &str) -> Charset {
+    pub(crate) fn from_label(label: &str) -> Charset {
         let label = label.as_bytes();
         LABELS
             .iter()
@@ -44,7 +44,7 @@ impl Charset {
     }
 
     /// Appends the text; whatever is not valid in the charset becomes U+FFFD.
-    pub(super) fn decode_into(self, bytes: &[u8], out: &mut String) {
+    pub(crate) fn decode_into(self, bytes: &[u8], out: &mut String) {
         match self {
             Charset::Utf8 => out.push_str(&String::from_utf8_lossy(bytes)),
             Charset::Utf7 => utf7(bytes, out),

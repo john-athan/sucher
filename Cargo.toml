@@ -40,8 +40,6 @@ strip = true
 # The rule here: a part of a library is written in `src/`, not pulled in. What is
 # left does what would be far more than a part.
 [dependencies]
-# .xls, .ods and .xlsb.
-calamine = "0.40"
 # Only the codecs for the extensions `format.rs` sends to the image viewer.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "ico", "tiff"] }
 # SVG rendering with text and the system's fonts.
