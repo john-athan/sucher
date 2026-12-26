@@ -108,6 +108,13 @@ impl Renderer {
 
     fn run(&mut self, parser: Parser) {
         for ev in parser {
+            // Again per fragment: the parser turns `&#27;` into the byte the
+            // pass over the source was there to remove.
+            let ev = match ev {
+                Event::Text(t) => Event::Text(crate::util::strip_control(&t).into()),
+                Event::Code(t) => Event::Code(crate::util::strip_control(&t).into()),
+                other => other,
+            };
             match ev {
                 Event::Start(Tag::Heading { level, .. }) => {
                     self.heading_scale = Some(Self::scale_for(level));
@@ -119,7 +126,9 @@ impl Renderer {
                 Event::Start(Tag::Emphasis) => self.out.push_str(ITALIC),
                 Event::End(TagEnd::Emphasis) => self.out.push_str(RESET),
                 Event::Start(Tag::Link { dest_url, .. }) => {
-                    self.out.push_str(&link_open(&dest_url));
+                    let mut url = crate::util::strip_control(&dest_url);
+                    url.retain(|c| !c.is_control());
+                    self.out.push_str(&link_open(&url));
                     self.out.push_str(&fg(96, 165, 250));
                     self.out.push_str(UNDERLINE);
                 }
@@ -222,6 +231,20 @@ mod tests {
         // The module's own styling is untouched: a link is still a link.
         assert!(out.contains("\x1b]8;;http://example.com"));
         assert!(out.contains("label"));
+    }
+
+    #[test]
+    fn a_character_reference_cannot_bring_a_control_byte_back() {
+        let hostile = concat!(
+            "# Head &#27;]52;c;eA==&#7;\n\n",
+            "text &#x1b;[2J &#x9b;31m\n\n",
+            "[label](http://example.com/&#27;&#92;&#27;]52;c;eA==&#7;)\n",
+        );
+        let out = render(hostile);
+        assert!(!out.contains("\x1b]52"), "{out:?}");
+        assert!(!out.contains("\x1b[2J"), "{out:?}");
+        assert!(!out.contains(['\x07', '\u{9b}']), "{out:?}");
+        assert!(out.contains("]52;c;eA=="));
     }
 
     #[test]
