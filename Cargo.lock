@@ -2662,7 +2662,6 @@ name = "sucher"
 version = "0.9.13"
 dependencies = [
  "calamine",
- "cfb",
  "crossterm",
  "flate2",
  "grep-regex",

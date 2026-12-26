@@ -11,6 +11,7 @@
 
 mod anim;
 mod archive;
+mod cfb;
 mod config;
 #[cfg(feature = "data")]
 mod data;

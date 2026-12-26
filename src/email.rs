@@ -15,6 +15,7 @@
 // Which container a file is comes from the bytes, not the extension: `.msg` is
 // whatever `cfb` can open, everything else is parsed as RFC 5322.
 
+use crate::cfb;
 use mail_parser::{AddressList, Message, MessageParser, MessagePart, PartKind};
 use std::io::{Read, Seek};
 use std::path::PathBuf;
@@ -277,6 +278,9 @@ fn msg_mail<F: Read + Seek>(mut c: cfb::CompoundFile<F>) -> Result<Mail, String>
 
 /// Raster attachments of a .msg as (name, bytes) for [`crate::util::write_media`].
 fn msg_media<F: Read + Seek>(mut c: cfb::CompoundFile<F>) -> Vec<(String, Vec<u8>)> {
+    // Attachments of a hostile file can share one sector chain, so what they add
+    // up to is bounded as well as what each one holds.
+    let mut total = 0usize;
     attach_dirs(&c)
         .into_iter()
         .filter_map(|dir| {
@@ -289,7 +293,8 @@ fn msg_media<F: Read + Seek>(mut c: cfb::CompoundFile<F>) -> Vec<(String, Vec<u8
                 &mut c,
                 &format!("{dir}{}", stream_name(P_ATTACH_DATA, "0102")),
             )?;
-            Some((name, data))
+            total += data.len();
+            (total <= crate::util::MAX_ARCHIVE_INFLATE).then_some((name, data))
         })
         .collect()
 }
@@ -362,7 +367,7 @@ fn eight_bit(b: Vec<u8>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::{Cursor, Write};
+    use std::io::Cursor;
 
     const EML: &[u8] = b"From: =?utf-8?Q?J=C3=BCrgen_Wei=C3=9F?= <j@example.com>\r\n\
 To: Alice <alice@example.com>, bob@example.com\r\n\
@@ -454,8 +459,7 @@ Content-Disposition: attachment\r\n\
     fn sample_msg() -> Cursor<Vec<u8>> {
         let unicode =
             |s: &str| -> Vec<u8> { s.encode_utf16().flat_map(u16::to_le_bytes).collect() };
-        let mut c = cfb::CompoundFile::create(Cursor::new(Vec::new())).unwrap();
-        for (id, value) in [
+        let mut items: Vec<(String, Option<Vec<u8>>)> = [
             (P_SUBJECT, "Kickoff notes"),
             (P_SENDER_NAME, "Jürgen Weiß"),
             (P_SENDER_EMAIL, "j@example.com"),
@@ -465,33 +469,25 @@ Content-Disposition: attachment\r\n\
                 P_TRANSPORT_HEADERS,
                 "Date: Sat, 20 Nov 2021 14:22:01 -0800\r\n",
             ),
-        ] {
-            let mut s = c
-                .create_stream(format!("/{}", stream_name(id, "001F")))
-                .unwrap();
-            s.write_all(&unicode(value)).unwrap();
-        }
-        c.create_storage("/__attach_version1.0_#00000000").unwrap();
-        let mut s = c
-            .create_stream(format!(
-                "/__attach_version1.0_#00000000/{}",
-                stream_name(P_ATTACH_LONG_NAME, "001F")
-            ))
-            .unwrap();
-        s.write_all(&unicode("deck.pdf")).unwrap();
-        // Each stream must be dropped (flushed) before the container is taken
-        // apart, a still-open stream never reaches the bytes.
-        drop(s);
-        let mut s = c
-            .create_stream(format!(
-                "/__attach_version1.0_#00000000/{}",
-                stream_name(P_ATTACH_DATA, "0102")
-            ))
-            .unwrap();
-        s.write_all(&[0u8; 128]).unwrap();
-        drop(s);
-        c.flush().unwrap();
-        c.into_inner()
+        ]
+        .into_iter()
+        .map(|(id, value)| (stream_name(id, "001F"), Some(unicode(value))))
+        .collect();
+        let dir = "__attach_version1.0_#00000000";
+        items.push((dir.to_string(), None));
+        items.push((
+            format!("{dir}/{}", stream_name(P_ATTACH_LONG_NAME, "001F")),
+            Some(unicode("deck.pdf")),
+        ));
+        items.push((
+            format!("{dir}/{}", stream_name(P_ATTACH_DATA, "0102")),
+            Some(vec![0u8; 128]),
+        ));
+        let items: Vec<_> = items
+            .iter()
+            .map(|(p, d)| (p.as_str(), d.as_deref()))
+            .collect();
+        Cursor::new(cfb::build(false, &items))
     }
 
     #[test]
