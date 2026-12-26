@@ -25,7 +25,7 @@ pub fn to_markdown(path: &str) -> Result<String, String> {
     // slide10 sorts after slide2 (lexical order would not).
     let mut slides: Vec<(u32, String)> = (0..zip.len())
         .filter_map(|i| {
-            zip.by_index(i)
+            zip.by_index_raw(i)
                 .ok()
                 .and_then(|f| f.name().ok().map(|n| n.into_owned()))
         })

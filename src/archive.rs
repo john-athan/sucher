@@ -177,7 +177,9 @@ fn zip_entries(path: &str) -> Result<Vec<Entry>, String> {
     let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
     let mut out = Vec::with_capacity(zip.len());
     for i in 0..zip.len() {
-        let f = zip.by_index(i).map_err(|e| e.to_string())?;
+        // Raw: a listing needs no decompressor, so an entry packed with a method
+        // this build lacks (bzip2, lzma) or encrypted is listed like any other.
+        let f = zip.by_index_raw(i).map_err(|e| e.to_string())?;
         out.push(Entry {
             // zip 9 refuses a name it cannot decode; list the entry anyway
             // (lossily) rather than hide it or fail the whole listing.
