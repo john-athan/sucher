@@ -224,6 +224,21 @@ const EMBEDDED_LIB: &[u8] = include_bytes!(env!("SUCHER_PDFIUM_EMBEDDED"));
 #[cfg(pdfium_embedded)]
 const EMBEDDED_LIBFILE: &str = env!("SUCHER_PDFIUM_LIBFILE");
 
+/// The per-user cache directory: `~/Library/Caches` on macOS, `%LOCALAPPDATA%`
+/// on Windows, else `$XDG_CACHE_HOME` when absolute, else `~/.cache`.
+#[cfg(pdfium_embedded)]
+fn cache_dir() -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    return std::env::home_dir().map(|h| h.join("Library/Caches"));
+    #[cfg(windows)]
+    return std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    #[cfg(not(any(target_os = "macos", windows)))]
+    std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::home_dir().map(|h| h.join(".cache")))
+}
+
 /// Write the embedded library to `<cache>/sucher/` (once) and return its path.
 /// The file name carries a content stamp so a library update lands a new file and
 /// never loads a stale one; writes are atomic (temp + rename) so two first-run
@@ -240,7 +255,7 @@ fn materialize_embedded() -> Option<PathBuf> {
     } else {
         format!("libpdfium-{stamp}.{ext}")
     };
-    let dir = dirs::cache_dir()?.join("sucher");
+    let dir = cache_dir()?.join("sucher");
     std::fs::create_dir_all(&dir).ok()?;
     let path = dir.join(&name);
     if path.is_file()

@@ -45,6 +45,7 @@ mod sheet;
 mod svg;
 mod text;
 mod theme;
+mod trash;
 mod tui;
 mod typeahead;
 mod util;

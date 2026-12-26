@@ -332,17 +332,35 @@ fn download(url: &str, dest: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The download is checked with the platform's own SHA-256 tool. A build with
+/// none of them skips the library, like any other failed fetch.
 fn verify_sha256(path: &Path, expected: &str) -> Result<(), String> {
-    use sha2::{Digest, Sha256};
-    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-    let got: String = Sha256::digest(&bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let got = sha256(path).ok_or("no tool to compute a SHA-256 (shasum, sha256sum, certutil)")?;
     if got != expected {
         return Err(format!("sha256 mismatch (got {got}, want {expected})"));
     }
     Ok(())
+}
+
+fn sha256(path: &Path) -> Option<String> {
+    let tools: [(&str, &[&str], &[&str]); 3] = [
+        ("shasum", &["-a", "256"], &[]),
+        ("sha256sum", &[], &[]),
+        ("certutil", &["-hashfile"], &["SHA256"]),
+    ];
+    tools.iter().find_map(|(tool, before, after)| {
+        let out = Command::new(tool)
+            .args(*before)
+            .arg(path)
+            .args(*after)
+            .output();
+        let out = out.ok().filter(|o| o.status.success())?;
+        // The one 64 digit hex word, wherever the tool puts it.
+        String::from_utf8_lossy(&out.stdout)
+            .split_whitespace()
+            .map(|w| w.trim_start_matches('\\').to_ascii_lowercase())
+            .find(|w| w.len() == 64 && w.bytes().all(|b| b.is_ascii_hexdigit()))
+    })
 }
 
 /// Pull `member` out of a zip by its BASE NAME, so a flat archive and one that

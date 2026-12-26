@@ -55,7 +55,6 @@ flate2 = "1"
 tar = "0.4"
 resvg = { version = "0.51", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "raster-images"] }
 toml = "1.2"
-dirs = "7"
 serde = { version = "1", features = ["derive"] }
 # Jupyter notebook (.ipynb) parsing, a JSON document of cells.
 serde_json = "1"
@@ -86,14 +85,12 @@ libloading = { version = "0.9", optional = true }
 # auto-install over the network on first use, breaking sucher's offline guarantee.
 # rusqlite is the SQLite-native engine, fully static and offline (ADR 0016).
 rusqlite = { version = "0.44", features = ["bundled"], optional = true }
-trash = "5"
 mail-parser = { version = "1.0.0", features = ["full_encoding"] }
 cfb = "0.17.0"
 
-# build.rs: fetch (curl) + checksum (sha2) + unpack (flate2/tar) the pinned
+# build.rs: fetch (curl) + checksum (shasum) + unpack (flate2/tar) the pinned
 # libpdfium for the build target. flate2/tar mirror the runtime deps' versions.
 [build-dependencies]
-sha2 = "0.11"
 flate2 = "1"
 tar = "0.4"
 # DuckDB ships its prebuilt libraries as `.zip`, pdfium as `.tgz`; both are
@@ -103,6 +100,11 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 [[bin]]
 name = "sucher"
 path = "src/main.rs"
+
+# Windows alone keeps the `trash` crate: its Recycle Bin is a COM interface.
+# macOS and Linux use `src/trash/`.
+[target.'cfg(windows)'.dependencies]
+trash = "5"
 
 [dev-dependencies]
 tempfile = "3.27.0"

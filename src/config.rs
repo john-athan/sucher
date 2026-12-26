@@ -299,7 +299,7 @@ fn config_path() -> Option<PathBuf> {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .filter(|p| !p.as_os_str().is_empty())
-        .or_else(|| dirs::home_dir().map(|h| h.join(".config")))?;
+        .or_else(|| std::env::home_dir().map(|h| h.join(".config")))?;
     Some(base.join("sucher").join("config.toml"))
 }
 
