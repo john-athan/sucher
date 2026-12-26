@@ -188,7 +188,8 @@ impl<W: Write> Drop for Terminal<W> {
         if self.hidden_cursor
             && let Err(e) = execute!(self.out, Show)
         {
-            eprintln!("Failed to show the cursor: {e}");
+            // Not eprintln!, which panics when the terminal is gone.
+            let _ = writeln!(io::stderr(), "Failed to show the cursor: {e}");
         }
     }
 }
@@ -219,7 +220,8 @@ pub fn restore() {
         execute!(io::stdout(), LeaveAlternateScreen)
     };
     if let Err(e) = undo() {
-        eprintln!("Failed to restore terminal: {e}");
+        // Not eprintln!, which panics when the terminal is gone.
+        let _ = writeln!(io::stderr(), "Failed to restore terminal: {e}");
     }
 }
 
