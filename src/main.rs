@@ -62,6 +62,7 @@ mod typeahead;
 mod ui;
 mod util;
 mod video;
+mod walk;
 mod xlsx;
 mod xml;
 

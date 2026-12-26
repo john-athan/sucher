@@ -44,10 +44,6 @@ calamine = "0.40"
 # Only the codecs for the extensions `format.rs` sends to the image viewer.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "ico", "tiff"] }
 resvg = { version = "0.51", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "raster-images"] }
-# Recursive search (ADR 0007): ripgrep's own walker + line searcher.
-ignore = "0.4"
-grep-searcher = "0.1"
-grep-regex = "0.1"
 # PDF rendering via pdfium (ADR 0015): Chrome's PDF engine, ~100× faster than
 # shelling to poppler on scanned pages. The library is loaded at *runtime* (never
 # linked), so this dep only pulls in the binding layer. `build.rs` fetches the

@@ -41,10 +41,7 @@
 
 use crate::format::Format;
 use crate::query::Query;
-use grep_regex::RegexMatcher;
-use grep_searcher::sinks::Lossy;
-use grep_searcher::{BinaryDetection, Searcher, SearcherBuilder};
-use ignore::{WalkBuilder, WalkState};
+use crate::walk::{self, Entry, Needle, Searcher, WalkState};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -145,67 +142,27 @@ fn run_walk(
     tx: Sender<Msg>,
     cancel: Arc<AtomicBool>,
 ) {
-    // Compile the content matcher once for the whole walk (never per file, ADR
-    // 0007 D4). `fixed_strings(true)` makes the pattern a literal substring, no
-    // regex metacharacter escaping needed; `case_smart(true)` is smart-case:
-    // case-insensitive unless the pattern itself contains an uppercase letter.
-    // With fixed strings a build failure is effectively impossible, but if it
-    // ever happens we must not fall through to reporting metadata-only hits for
-    // what the user asked to be a content search, so we report an empty,
-    // completed search instead.
-    let matcher = match query.content() {
-        Some(pat) => match grep_regex::RegexMatcherBuilder::new()
-            .case_smart(true)
-            .fixed_strings(true)
-            .build(pat)
-        {
-            Ok(m) => Some(Arc::new(m)),
-            Err(_) => {
-                let _ = tx.send(Msg::Done { capped: false });
-                return;
-            }
-        },
-        None => None,
-    };
+    // Built once for the whole walk, never per file (ADR 0007 D4).
+    let matcher = query.content().map(Needle::new);
 
     // Shared walk state. `count` bounds total hits; `capped` records that the
     // cap was hit so the final `Done` can surface it.
     let count = Arc::new(AtomicUsize::new(0));
     let capped = Arc::new(AtomicBool::new(false));
 
-    let walker = WalkBuilder::new(&root)
-        .hidden(!show_hidden) // hidden(true) = SKIP dotfiles; browser default skips them
-        .git_ignore(true)
-        .build_parallel();
-
-    // `run`'s `mkf` closure is called once per internal worker thread: that is
-    // the right place to make the per-thread `Searcher` (a `Searcher` is not
-    // shareable across threads) and to clone the `Sender` (an `mpsc::Sender` is
-    // `Send` but not `Sync`, so each worker needs its own clone). Everything
-    // read-only (`root`, `query`, the compiled `matcher`, the atomics) is
-    // borrowed/cloned in, `run` blocks until the walk finishes, so borrows of
-    // this stack frame outlive the walk.
-    // Borrow the read-only state as references the per-thread closures copy in
-    // (references are `Copy`, so each worker gets its own copy of the borrow;
-    // the borrows outlive the walk because `run` blocks until it completes).
+    // One visitor per worker thread, each with its own sender and read buffer.
     let root = &root;
     let query = &query;
-    let matcher = matcher.as_deref();
-    walker.run(|| {
+    let matcher = matcher.as_ref();
+    walk::run(root, !show_hidden, || {
         let tx = tx.clone();
         let cancel = Arc::clone(&cancel);
         let count = Arc::clone(&count);
         let capped = Arc::clone(&capped);
-        // Line numbers on (for snippets); binary files auto-skipped so a content
-        // search never streams NUL-laden garbage.
-        let mut searcher = SearcherBuilder::new()
-            .line_number(true)
-            .binary_detection(BinaryDetection::quit(0))
-            .build();
-
-        Box::new(move |result| {
+        let mut searcher = Searcher::default();
+        move |entry: &Entry| {
             visit(
-                result,
+                entry,
                 root,
                 query,
                 matcher,
@@ -215,7 +172,7 @@ fn run_walk(
                 &count,
                 &capped,
             )
-        })
+        }
     });
 
     // Exactly one terminal message, whether the walk finished naturally, was
@@ -232,10 +189,10 @@ fn run_walk(
 /// them by reference keeps the hot path allocation-free.
 #[allow(clippy::too_many_arguments)]
 fn visit(
-    result: Result<ignore::DirEntry, ignore::Error>,
+    entry: &Entry,
     root: &Path,
     query: &Query,
-    matcher: Option<&RegexMatcher>,
+    matcher: Option<&Needle>,
     searcher: &mut Searcher,
     tx: &Sender<Msg>,
     cancel: &AtomicBool,
@@ -247,23 +204,9 @@ fn visit(
         return WalkState::Quit;
     }
 
-    // A per-entry error (permission denied on a subtree, a broken symlink) is
-    // not fatal: skip this entry and keep walking the rest of the tree.
-    let entry = match result {
-        Ok(e) => e,
-        Err(_) => return WalkState::Continue,
-    };
-
-    // Skip the root entry itself, it is visited at depth 0 and is not a "result".
-    if entry.depth() == 0 {
-        return WalkState::Continue;
-    }
-
     let path = entry.path();
     let name = entry.file_name().to_string_lossy().into_owned();
-    // `file_type()` is None only for stdin, which the tree walk never yields;
-    // treat the absent case as "not a directory".
-    let is_dir = entry.file_type().is_some_and(|t| t.is_dir());
+    let is_dir = entry.is_dir();
     let meta = entry.metadata().ok();
     let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
     let modified = meta.and_then(|m| m.modified().ok());
@@ -330,29 +273,16 @@ fn visit(
     WalkState::Continue
 }
 
-/// Grep `path` for the first line matching `matcher`, returning
-/// `(1-based line number, capped snippet)`. `None` when there is no match, the
-/// file is binary, or it errors on open/read, a search must never crash on one
-/// bad file (ADR 0007 D4).
-///
-/// Uses a [`Lossy`] sink (invalid UTF-8 in the matched line degrades to `�`
-/// rather than erroring) whose closure captures the first hit and returns
-/// `Ok(false)` to stop the searcher immediately, we only ever want the first
-/// line for the snippet, not every match in the file.
+/// The first line of `path` holding `needle`, as `(1-based line number, capped
+/// snippet)`. `None` when there is none, the file is binary or unreadable: a
+/// search must never fail on one bad file (ADR 0007 D4).
 fn grep_first_match(
     searcher: &mut Searcher,
-    matcher: &RegexMatcher,
+    needle: &Needle,
     path: &Path,
 ) -> Option<(u64, String)> {
-    let mut found: Option<(u64, String)> = None;
-    let sink = Lossy(|lnum: u64, line: &str| {
-        found = Some((lnum, cap_snippet(line)));
-        Ok(false) // stop after the first matching line
-    });
-    // Ignore the search error deliberately: an unreadable file is simply not a
-    // content hit, never a crash.
-    let _ = searcher.search_path(matcher, path, sink);
-    found
+    let (number, line) = searcher.first_match(needle, path)?;
+    Some((number, cap_snippet(&line)))
 }
 
 /// Trim a matched line and cap its length for display. Pure, unit-tested
