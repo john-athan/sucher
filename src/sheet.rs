@@ -541,6 +541,30 @@ pub fn run(title: String, path: String) -> io::Result<()> {
     res
 }
 
+/// Cells up to which every row of a dump is padded to the full width.
+const PADDED_CELLS: usize = 4_000_000;
+
+/// Append the rows as TSV. One long row and many short ones make a rectangle of
+/// rows times columns, far more than the file: past [`PADDED_CELLS`] the rows
+/// are fetched a few at a time and end at their last filled cell.
+fn dump_table(b: &mut Book, rows: usize, ncols: usize, out: &mut String) {
+    let sparse = rows.saturating_mul(ncols) > PADDED_CELLS;
+    let step = if sparse {
+        (65_536 / ncols.max(1)).max(1)
+    } else {
+        rows.max(1)
+    };
+    for start in (0..rows).step_by(step) {
+        for mut row in b.window(start, (start + step).min(rows), 0, ncols) {
+            while sparse && row.last().is_some_and(String::is_empty) {
+                row.pop();
+            }
+            out.push_str(&row.join("\t"));
+            out.push('\n');
+        }
+    }
+}
+
 /// Non-interactive dump (waits for streaming to finish, then TSV).
 pub fn dump(path: &str) -> String {
     let names = match Book::open(path) {
@@ -567,10 +591,7 @@ pub fn dump(path: &str) -> String {
         // cap consistent with how the streaming/CSV backends already truncate.
         let dump_rows = rows.min(crate::xlsx::ROW_CAP);
         out.push_str(&format!("# {name}\n"));
-        for row in b.window(0, dump_rows, 0, ncols) {
-            out.push_str(&row.join("\t"));
-            out.push('\n');
-        }
+        dump_table(&mut b, dump_rows, ncols, &mut out);
         if capped || rows > dump_rows {
             out.push_str(&format!("(… truncated at {dump_rows} rows)\n"));
         }
@@ -1037,7 +1058,19 @@ fn truncate(s: &str, max: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{fmt_cell, parse_delimited, preview_grid};
+    use super::{dump, fmt_cell, parse_delimited, preview_grid};
+
+    #[test]
+    fn dump_of_one_wide_row_among_many_stays_the_size_of_the_file() {
+        let n = 3000;
+        let dir = crate::testtmp::TempDir::new().unwrap();
+        let path = dir.path().join("w.csv");
+        let csv = format!("{}\n{}", "a,".repeat(n), "1\n".repeat(n));
+        std::fs::write(&path, &csv).unwrap();
+        let out = dump(path.to_str().unwrap());
+        assert!(out.len() < 2 * csv.len(), "{} bytes", out.len());
+        assert!(out.contains("\n1\n1\n"), "rows are kept");
+    }
     use crate::sheets::{Data, ExcelDateTime, ExcelDateTimeType};
     use std::io::Write;
 
