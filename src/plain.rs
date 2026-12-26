@@ -111,8 +111,8 @@ impl Renderer {
             // Again per fragment: the parser turns `&#27;` into the byte the
             // pass over the source was there to remove.
             let ev = match ev {
-                Event::Text(t) => Event::Text(crate::util::strip_control(&t).into()),
-                Event::Code(t) => Event::Code(crate::util::strip_control(&t).into()),
+                Event::Text(t) => Event::Text(crate::util::strip_control(&t)),
+                Event::Code(t) => Event::Code(crate::util::strip_control(&t)),
                 other => other,
             };
             match ev {
