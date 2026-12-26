@@ -1,10 +1,15 @@
 // Sixel: at most 256 colours, six pixel rows per band. The palette comes from
-// Wu's variance cuts refined by k-means, and the error is diffused
+// Wu's variance cuts refined by k-means, and visible error is diffused
 // (Floyd-Steinberg). Images that already have few colours keep them exactly.
 
-use std::collections::HashMap;
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap};
 
 const MAX_COLORS: usize = 256;
+/// Unpainted columns that are cheaper to write out than to start a new piece.
+const GAP: usize = 8;
+/// Per channel error below which a pixel passes nothing on to its neighbours.
+const CLOSE: i32 = 1;
 /// Below this alpha a pixel is left unpainted; sixel has no half transparency.
 const OPAQUE: u8 = 128;
 
@@ -254,12 +259,15 @@ fn dither(rgba: &[u8], width: usize, palette: &[Percent]) -> Vec<u8> {
         return indices;
     }
     let shown: Vec<[i32; 3]> = palette.iter().map(|c| c.map(level)).collect();
-    let centers: Vec<[f32; 3]> = shown.iter().map(|c| c.map(|v| v as f32)).collect();
-    // Nearest palette entry per 6 bit colour, filled as colours turn up.
-    let mut cache = vec![u16::MAX; BINS * BINS * BINS];
+    // Exact nearest colour: looking it up by a coarser colour tints flat areas
+    // whose shade shares a cell with another one. Sorted by green, the search
+    // can stop once green alone is too far.
+    let mut by_green: Vec<usize> = (0..shown.len()).collect();
+    by_green.sort_by_key(|&i| shown[i][1]);
+    let mut cache = vec![(u32::MAX, 0u8); 1 << 18];
     // Errors in 128ths, one spare slot on either side. The weights are 7, 3, 5
-    // and 1 sixteenths at half strength: banding stays hidden, and the runs
-    // stay long enough to keep the sequence small.
+    // and 1 sixteenths at 7/8 strength: less hides the banding of smooth
+    // gradients badly, and full strength only adds noise.
     let mut current = vec![[0i32; 3]; width + 2];
     let mut next = vec![[0i32; 3]; width + 2];
     for (y, row) in rgba.chunks_exact(width * 4).enumerate() {
@@ -274,20 +282,47 @@ fn dither(rgba: &[u8], width: usize, palette: &[Percent]) -> Vec<u8> {
             for i in 0..3 {
                 color[i] = (i32::from(pixel[i]) + ((current[x + 1][i] + 64) >> 7)).clamp(0, 255);
             }
-            let key = color.iter().fold(0, |k, &c| k * BINS + (c >> 2) as usize);
-            if cache[key] == u16::MAX {
-                let middle = color.map(|c| ((c & !3) + 2) as f32);
-                cache[key] = nearest(&centers, middle) as u16;
+            let key = color.iter().fold(0u32, |k, &c| k << 8 | c as u32);
+            let slot = (key.wrapping_mul(0x9e37_79b1) >> 14) as usize;
+            if cache[slot].0 != key {
+                let from = by_green.partition_point(|&i| shown[i][1] < color[1]);
+                let (mut best, mut found) = (i32::MAX, 0);
+                let mut visit = |i: usize| {
+                    let c = shown[i];
+                    let dg = (c[1] - color[1]).pow(2);
+                    if dg >= best {
+                        return false;
+                    }
+                    let d = dg + (c[0] - color[0]).pow(2) + (c[2] - color[2]).pow(2);
+                    if d < best {
+                        (best, found) = (d, i);
+                    }
+                    true
+                };
+                for &i in &by_green[from..] {
+                    if !visit(i) {
+                        break;
+                    }
+                }
+                for &i in by_green[..from].iter().rev() {
+                    if !visit(i) {
+                        break;
+                    }
+                }
+                cache[slot] = (key, found as u8);
             }
-            let index = usize::from(cache[key]);
+            let index = usize::from(cache[slot].1);
             indices[y * width + x] = index as u8;
+            // Only dither what the palette misses visibly. Elsewhere diffusion
+            // adds noise, which costs runs and therefore bytes.
+            let close = (0..3).all(|i| (i32::from(pixel[i]) - shown[index][i]).abs() <= CLOSE);
             let (ahead, behind) = if backwards { (x, x + 2) } else { (x + 2, x) };
             for i in 0..3 {
-                let error = color[i] - shown[index][i];
-                current[ahead][i] += error * 28;
-                next[behind][i] += error * 12;
-                next[x + 1][i] += error * 20;
-                next[ahead][i] += error * 4;
+                let error = if close { 0 } else { color[i] - shown[index][i] };
+                current[ahead][i] += error * 49;
+                next[behind][i] += error * 21;
+                next[x + 1][i] += error * 35;
+                next[ahead][i] += error * 7;
             }
         }
         std::mem::swap(&mut current, &mut next);
@@ -342,6 +377,9 @@ fn write_bands(
     // One row of sixel bits per colour, and how far each row is filled.
     let mut rows = vec![0u8; palette.len() * width];
     let mut ends = vec![0usize; palette.len()];
+    let mut segments = Vec::new();
+    let mut passes = Vec::new();
+    let mut ends_of_passes = BinaryHeap::new();
     for band in 0..height.div_ceil(6) {
         for y in band * 6..height.min(band * 6 + 6) {
             for x in 0..width {
@@ -353,20 +391,70 @@ fn write_bands(
                 }
             }
         }
+        // Cut each colour's row at long gaps, then fill passes over the band
+        // with pieces that do not overlap: a gap or a colour change costs a few
+        // bytes, going back to the left edge for every colour costs far more.
+        segments.clear();
         for (color, end) in ends.iter_mut().enumerate() {
-            if *end == 0 {
-                continue;
+            let row = &rows[color * width..color * width + *end];
+            let mut x = 0;
+            while let Some(skip) = row[x..].iter().position(|&bits| bits != 0) {
+                let start = x + skip;
+                let (mut last, mut x2) = (start, start + 1);
+                while x2 < row.len() && x2 - last <= GAP {
+                    if row[x2] != 0 {
+                        last = x2;
+                    }
+                    x2 += 1;
+                }
+                segments.push((start, last + 1, color));
+                x = last + 1;
             }
-            out.push('#');
-            push_number(&mut out, color);
-            // Nothing after the last painted column needs saying.
-            let row = &mut rows[color * width..color * width + *end];
+            *end = 0;
+        }
+        segments.sort_unstable();
+        // Each segment joins the pass that ended earliest, if that one is free.
+        passes.clear();
+        ends_of_passes.clear();
+        for (i, &(start, end, _)) in segments.iter().enumerate() {
+            match ends_of_passes.peek() {
+                Some(&Reverse((free, pass))) if free <= start => {
+                    ends_of_passes.pop();
+                    passes.push((pass, i));
+                    ends_of_passes.push(Reverse((end, pass)));
+                }
+                _ => {
+                    let pass = ends_of_passes.len();
+                    passes.push((pass, i));
+                    ends_of_passes.push(Reverse((end, pass)));
+                }
+            }
+        }
+        passes.sort_unstable();
+        let (mut pass, mut x, mut current) = (0, 0, usize::MAX);
+        for &(p, i) in &passes {
+            let (start, end, color) = segments[i];
+            if p != pass {
+                out.push('$');
+                (pass, x) = (p, 0);
+            }
+            if color != current {
+                out.push('#');
+                push_number(&mut out, color);
+                current = color;
+            }
+            if start > x {
+                push_run(&mut out, 0, start - x);
+            }
+            let row = &mut rows[color * width + start..color * width + end];
             for run in row.chunk_by(|a, b| a == b) {
                 push_run(&mut out, run[0], run.len());
             }
-            out.push('$');
             row.fill(0);
-            *end = 0;
+            x = end;
+        }
+        if !passes.is_empty() {
+            out.push('$');
         }
         out.push('-');
     }
@@ -462,6 +550,29 @@ mod tests {
             [v, 255 - v, 51, if x > 30 { 0 } else { 255 }]
         });
         assert_eq!(error(&flat, 40, 17), 0.0);
+    }
+
+    #[test]
+    fn close_flat_shades_keep_their_own_colors() {
+        // A dark background and a shade two levels off it, among enough other
+        // colours to need a palette.
+        let image = pixels(400, 200, |x, y| match (x / 100, y < 100) {
+            (0, _) => [13, 17, 23, 255],
+            (1, _) => [16, 20, 27, 255],
+            _ => [x as u8, y as u8, 200, 255],
+        });
+        let shown = decode(&encode(&image, 400, 200), 400, 200);
+        for (x, want) in [(50, [13, 17, 23]), (150, [16, 20, 27])] {
+            let got = shown[100 * 400 + x].unwrap();
+            assert!((0..3).all(|i| (got[i] - want[i]).abs() <= 2), "{got:?}");
+        }
+    }
+
+    #[test]
+    fn colors_that_do_not_overlap_share_a_pass() {
+        let stripes = pixels(200, 6, |x, _| [(x / 2) as u8, (x / 2) as u8, 0, 255]);
+        let body = encode(&stripes, 200, 6);
+        assert_eq!(body.matches('$').count(), 1);
     }
 
     #[test]
