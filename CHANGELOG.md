@@ -22,6 +22,7 @@ versioning while pre-1.0 (breaking changes may land in minor releases).
 - A small `.xlsx`, `.csv` or HTML file can no longer hang sucher or take gigabytes of memory, nor can deeply nested quotes
 - `&#27;` in markdown no longer puts a control byte on the terminal in piped output
 - A named pipe in the browser is no longer opened, which froze the screen
+- Text in an SVG is drawn; it was left out, because no fonts were loaded
 - Closing the terminal window no longer aborts sucher
 
 ## [0.9.13] - 2026-12-24

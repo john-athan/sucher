@@ -20,6 +20,7 @@ use resvg::{tiny_skia, usvg};
 use std::fs;
 use std::io;
 use std::path::Path;
+use std::sync::LazyLock;
 use std::time::Duration;
 
 /// Cap the rasterised bitmap's largest side, keeping crisp output bounded.
@@ -45,6 +46,59 @@ fn href_resolver() -> usvg::ImageHrefResolver<'static> {
     }
 }
 
+/// The system's fonts, read once, when a document first has text. Without a
+/// resolver usvg leaves text out without a word.
+static FONTS: LazyLock<usvg::FontdbResolver> = LazyLock::new(|| usvg::FontdbResolver::new(fonts));
+
+fn fonts() -> usvg::fontdb::Database {
+    let mut db = usvg::fontdb::Database::new();
+    db.load_system_fonts();
+    // The generic families point at Microsoft's fonts, which a Linux system
+    // rarely has: use the first of the usual ones that is there.
+    let pick = |names: &[&str]| {
+        let has = |name: &str| {
+            db.faces()
+                .any(|f| f.families.iter().any(|(family, _)| family == name))
+        };
+        names.iter().find(|n| has(n)).map(|n| n.to_string())
+    };
+    let sans = pick(&[
+        "Arial",
+        "Helvetica",
+        "Liberation Sans",
+        "DejaVu Sans",
+        "Noto Sans",
+    ]);
+    let serif = pick(&[
+        "Times New Roman",
+        "Times",
+        "Liberation Serif",
+        "DejaVu Serif",
+        "Noto Serif",
+    ]);
+    let mono = pick(&[
+        "Courier New",
+        "Menlo",
+        "Liberation Mono",
+        "DejaVu Sans Mono",
+        "Noto Sans Mono",
+    ]);
+    // The serif family is also what an unknown family name falls back to.
+    let any = db
+        .faces()
+        .find_map(|f| f.families.first().map(|(name, _)| name.clone()));
+    if let Some(name) = serif.or_else(|| sans.clone()).or(any) {
+        db.set_serif_family(name);
+    }
+    if let Some(name) = sans {
+        db.set_sans_serif_family(name);
+    }
+    if let Some(name) = mono {
+        db.set_monospace_family(name);
+    }
+    db
+}
+
 /// Rasterise an SVG file to an RGBA image. Scales up small documents for a crisp
 /// result and clamps very large ones to [`MAX_DIM`]. Errors on unreadable files
 /// or invalid SVG.
@@ -57,7 +111,7 @@ pub fn render_svg(path: &str) -> Result<DynamicImage, String> {
     };
     let resolvers = usvg::Resolvers {
         image_href: href_resolver(),
-        ..usvg::Resolvers::default()
+        font: &*FONTS,
     };
     let tree = usvg::Tree::from_data(&data, &opt, &resolvers).map_err(|e| e.to_string())?;
     let size = tree.size();
@@ -209,7 +263,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::render_svg;
+    use super::{fonts, render_svg};
 
     #[test]
     fn rasterises_sample_svg() {
@@ -231,6 +285,30 @@ mod tests {
         .unwrap();
         let img = render_svg(svg.to_str().unwrap()).expect("render");
         img.to_rgba8()[(img.width() / 2, img.height() / 2)]
+    }
+
+    #[test]
+    fn text_is_drawn_whatever_the_font_is_called() {
+        if fonts().is_empty() {
+            return; // a machine without any font has nothing to draw with
+        }
+        let dir = crate::testtmp::tempdir().unwrap();
+        let svg = dir.path().join("text.svg");
+        for family in ["Helvetica", "sans-serif", "monospace", "No Such Font"] {
+            std::fs::write(
+                &svg,
+                format!(
+                    r#"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="60">
+                         <text x="10" y="45" font-size="40" font-family="{family}">Hello</text>
+                       </svg>"#
+                ),
+            )
+            .unwrap();
+            let img = render_svg(svg.to_str().unwrap())
+                .expect("render")
+                .to_rgba8();
+            assert!(img.pixels().any(|p| p.0[3] > 0), "{family} drew nothing");
+        }
     }
 
     #[test]
