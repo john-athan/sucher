@@ -471,6 +471,10 @@ fn file_title(path: &str) -> String {
 /// has already torn down its own terminal; each viewer sets up and restores its
 /// own. Errors are printed but never abort the caller.
 pub fn open_interactive(path: &str) {
+    // The browser's Enter: a pipe opened here would block with no way back.
+    if dir::special(Path::new(path)) {
+        return;
+    }
     let title = file_title(path);
     let format = format::classify_path(Path::new(path));
     let r = match format {

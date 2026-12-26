@@ -137,6 +137,10 @@ pub fn classify_path(path: &Path) -> Format {
 
 /// Read up to [`HEAD_BYTES`] of a file's head; None on any IO error.
 fn read_head(path: &Path) -> Option<Vec<u8>> {
+    // Opening a named pipe blocks until somebody writes to it.
+    if !fs::metadata(path).is_ok_and(|m| m.is_file()) {
+        return None;
+    }
     let mut f = fs::File::open(path).ok()?;
     let mut buf = vec![0u8; HEAD_BYTES];
     let n = f.read(&mut buf).ok()?;
@@ -249,6 +253,17 @@ impl Format {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_named_pipe_is_classified_without_being_opened() {
+        let dir = crate::testtmp::TempDir::new().unwrap();
+        let pipe = dir.path().join("pipe");
+        let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+        assert!(made.unwrap().success());
+        // Would block here for good if the head were read.
+        assert_eq!(classify_path(&pipe), Format::Binary);
+    }
 
     /// Classify a file by key only (as the directory list does).
     fn by_ext(key: &str) -> Format {

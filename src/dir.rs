@@ -2809,6 +2809,13 @@ impl App {
         )));
         self.preview.push(Line::from(""));
 
+        // A pipe, socket or device is never read: opening a pipe blocks until
+        // somebody writes to it, which would freeze the browser.
+        if special(&path) {
+            self.preview.push(no_preview());
+            return;
+        }
+
         // Pixel previews: async when a graphics pane exists. A cache hit installs
         // instantly; otherwise show a placeholder and queue the one background
         // raster. Graphics-less terminals fall straight through to text below.
@@ -5271,6 +5278,11 @@ pub fn dump(path: &str) -> String {
 fn preview_text_width() -> usize {
     let cols = crate::term::terminal::size().map(|(c, _)| c).unwrap_or(80);
     ((cols as usize * 58 / 100).saturating_sub(2)).max(20)
+}
+
+/// Whether `path` leads to something that is neither a file nor a folder.
+pub(crate) fn special(path: &Path) -> bool {
+    fs::metadata(path).is_ok_and(|m| !m.is_file() && !m.is_dir())
 }
 
 /// Read up to `max_bytes` of a file as a lossy String (for markdown source).
