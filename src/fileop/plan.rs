@@ -353,8 +353,12 @@ fn transfer(
     for source in sources {
         let name = leaf(&source.path)?;
         let (final_name, renamed, overwrite) = names.take(&name, source.kind, ctx.policy)?;
+        // A name kept as it is goes through byte for byte: the text form above
+        // has lost whatever of it is not UTF-8.
+        let kept = source.path.file_name().filter(|_| !renamed);
+        let dest_path = kept.map_or_else(|| dest.join(&final_name), |k| dest.join(k));
         steps.push(Step {
-            dest: dest.join(final_name),
+            dest: dest_path,
             src: source.path,
             kind: source.kind,
             nodes: source.nodes,
@@ -681,6 +685,17 @@ mod tests {
         assert_eq!(p.renamed(), 0);
         assert_eq!(p.kind, Kind::Copy);
         assert_eq!(p.dest, PathBuf::from("/dst"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_name_that_is_not_utf8_arrives_byte_for_byte() {
+        use std::os::unix::ffi::OsStrExt;
+        let name = std::ffi::OsStr::from_bytes(b"a\xff.txt");
+        let mut source = file("/src/x", 1);
+        source.path = Path::new("/src").join(name);
+        let p = copy(vec![source], "/dst", &ctx(&[], "/dst")).expect("plan should resolve");
+        assert_eq!(p.steps[0].dest, Path::new("/dst").join(name));
     }
 
     #[test]
