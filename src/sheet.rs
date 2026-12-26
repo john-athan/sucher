@@ -5,14 +5,14 @@
 //   * xls/ods/xlsb -> calamine, loaded eagerly (these are typically small).
 // The grid renders only the visible window and tracks the cursor.
 
+use crate::term::event::{self, Event, KeyCode, KeyEventKind};
+use crate::ui::layout::{Constraint, Direction, Layout, Rect};
+use crate::ui::style::{Color, Modifier, Style};
+use crate::ui::text::{Line, Span};
+use crate::ui::widgets::Paragraph;
+use crate::ui::{DefaultTerminal, Frame};
 use crate::xlsx::StreamBook;
 use calamine::{Data, ExcelDateTime, Reader, open_workbook_auto};
-use crossterm::event::{self, Event, KeyCode, KeyEventKind};
-use ratatui::layout::{Constraint, Direction, Layout, Rect};
-use ratatui::style::{Color, Modifier, Style};
-use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
-use ratatui::{DefaultTerminal, Frame};
 use std::fs::File;
 use std::io::{self, Read};
 use std::time::Duration;
@@ -538,9 +538,9 @@ pub fn run(title: String, path: String) -> io::Result<()> {
         sql_input: String::new(),
         status_msg: None,
     };
-    let mut term = ratatui::init();
+    let mut term = crate::ui::init();
     let res = app.main_loop(&mut term);
-    ratatui::restore();
+    crate::ui::restore();
     res
 }
 

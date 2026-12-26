@@ -11,12 +11,12 @@ mod encode;
 mod sixel;
 mod tty;
 
+use crate::ui::buffer::{Buffer, CellDiffOption};
+use crate::ui::layout::Rect;
+use crate::ui::style::Color;
+use crate::ui::widgets::StatefulWidget;
 use image::imageops::{self, FilterType};
 use image::{DynamicImage, ImageBuffer, Rgba};
-use ratatui::buffer::{Buffer, CellDiffOption};
-use ratatui::layout::Rect;
-use ratatui::style::Color;
-use ratatui::widgets::StatefulWidget;
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::io;
 use std::num::NonZeroU16;

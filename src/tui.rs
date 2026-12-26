@@ -4,12 +4,12 @@
 
 use crate::markdown::{LinkHit, Rendered};
 use crate::media::ImagePane;
-use crossterm::event::{self, Event, KeyCode, KeyEventKind, MouseButton, MouseEventKind};
-use ratatui::layout::{Constraint, Direction, Layout, Rect};
-use ratatui::style::{Color, Modifier, Style};
-use ratatui::text::{Line, Span, Text};
-use ratatui::widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragraph, Wrap};
-use ratatui::{DefaultTerminal, Frame};
+use crate::term::event::{self, Event, KeyCode, KeyEventKind, MouseButton, MouseEventKind};
+use crate::ui::layout::{Constraint, Direction, Layout, Rect};
+use crate::ui::style::{Color, Modifier, Style};
+use crate::ui::text::{Line, Span, Text};
+use crate::ui::widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragraph, Wrap};
+use crate::ui::{DefaultTerminal, Frame};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -74,8 +74,8 @@ enum Action {
 
 /// Enables crossterm mouse capture on construction (when `on`) and guarantees
 /// its teardown on drop, mirroring `dir::MouseGuard` (ADR 0005 D2). The guard
-/// is created right after `ratatui::init()` and dropped right before
-/// `ratatui::restore()`, so capture is off on every exit: quit, the
+/// is created right after `crate::ui::init()` and dropped right before
+/// `crate::ui::restore()`, so capture is off on every exit: quit, the
 /// open-in-sucher round trip, an error return, or a panic (drop still runs
 /// while unwinding). A disabled guard (`on == false`) is inert both ways.
 struct MouseGuard(bool);
@@ -83,7 +83,7 @@ struct MouseGuard(bool);
 impl MouseGuard {
     fn enable(on: bool) -> Self {
         if on {
-            let _ = crossterm::execute!(io::stdout(), crossterm::event::EnableMouseCapture);
+            let _ = crate::term::execute!(io::stdout(), crate::term::event::EnableMouseCapture);
         }
         MouseGuard(on)
     }
@@ -92,7 +92,7 @@ impl MouseGuard {
 impl Drop for MouseGuard {
     fn drop(&mut self) {
         if self.0 {
-            let _ = crossterm::execute!(io::stdout(), crossterm::event::DisableMouseCapture);
+            let _ = crate::term::execute!(io::stdout(), crate::term::event::DisableMouseCapture);
         }
     }
 }
@@ -146,11 +146,11 @@ pub fn run(
     // re-enters here on return (ADR 0014's "open in native app" round trip,
     // but staying inside sucher rather than handing off to the OS).
     loop {
-        let mut term = ratatui::init();
+        let mut term = crate::ui::init();
         let guard = MouseGuard::enable(crate::config::mouse_enabled());
         let action = app.main_loop(&mut term);
         drop(guard);
-        ratatui::restore();
+        crate::ui::restore();
         match action {
             Ok(Action::Quit) => return Ok(()),
             Ok(Action::Open(path)) => {

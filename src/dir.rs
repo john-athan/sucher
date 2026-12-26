@@ -7,21 +7,21 @@ use crate::config::{IconMode, Layout};
 use crate::format::Format;
 use crate::git::{self, GitStatus};
 use crate::media::{self, ImagePane};
-use crate::{fileop, highlight, icons, query, theme, typeahead};
-use crossterm::event::{
+use crate::term::event::{
     self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
 };
+use crate::{fileop, highlight, icons, query, theme, typeahead};
 use image::DynamicImage;
 // The ratatui layout builder is aliased to `RtLayout` so `Layout` can name the
 // browser's own pane-layout mode (auto/miller/double) from `config`.
-use ratatui::buffer::Buffer;
-use ratatui::layout::{Constraint, Direction, Layout as RtLayout, Rect};
-use ratatui::style::{Color, Modifier, Style};
-use ratatui::text::{Line, Span, Text};
-use ratatui::widgets::{
+use crate::ui::buffer::Buffer;
+use crate::ui::layout::{Constraint, Direction, Layout as RtLayout, Rect};
+use crate::ui::style::{Color, Modifier, Style};
+use crate::ui::text::{Line, Span, Text};
+use crate::ui::widgets::{
     Block, BorderType, Borders, Clear, List, ListItem, ListState, Paragraph, StatefulWidget,
 };
-use ratatui::{DefaultTerminal, Frame};
+use crate::ui::{DefaultTerminal, Frame};
 use std::cmp::Ordering;
 use std::fs;
 use std::io::{self, Read};
@@ -902,8 +902,8 @@ fn browse_char(c: char) -> Option<CharAction> {
 /// Enables crossterm mouse capture on construction (when `on`) and guarantees
 /// its teardown on drop (ADR 0005 D2). Wrapping the mode in an RAII guard makes
 /// the "the shell must never be left in capture mode" invariant structural: the
-/// guard is created right after `ratatui::init()` and explicitly dropped right
-/// before `ratatui::restore()`, so capture is off on every exit, quit, the
+/// guard is created right after `crate::ui::init()` and explicitly dropped right
+/// before `crate::ui::restore()`, so capture is off on every exit, quit, the
 /// open-and-return round trip, an error return, or a panic (drop still runs
 /// while unwinding). A disabled guard (`on == false`) is inert both ways.
 struct MouseGuard(bool);
@@ -911,7 +911,7 @@ struct MouseGuard(bool);
 impl MouseGuard {
     fn enable(on: bool) -> Self {
         if on {
-            let _ = crossterm::execute!(io::stdout(), crossterm::event::EnableMouseCapture);
+            let _ = crate::term::execute!(io::stdout(), crate::term::event::EnableMouseCapture);
         }
         MouseGuard(on)
     }
@@ -920,7 +920,7 @@ impl MouseGuard {
 impl Drop for MouseGuard {
     fn drop(&mut self) {
         if self.0 {
-            let _ = crossterm::execute!(io::stdout(), crossterm::event::DisableMouseCapture);
+            let _ = crate::term::execute!(io::stdout(), crate::term::event::DisableMouseCapture);
         }
     }
 }
@@ -994,7 +994,7 @@ pub fn run(start: String, icons: IconMode, layout: Layout, git_enabled: bool) ->
     app.load();
 
     loop {
-        let mut term = ratatui::init();
+        let mut term = crate::ui::init();
         // Enable mouse capture right after entering the alternate screen and tear
         // it down right before leaving it, on every path. The explicit `drop`
         // below disables capture before `restore` (and before any opened viewer,
@@ -1003,7 +1003,7 @@ pub fn run(start: String, icons: IconMode, layout: Layout, git_enabled: bool) ->
         let guard = MouseGuard::enable(crate::config::mouse_enabled());
         let action = app.main_loop(&mut term);
         drop(guard);
-        ratatui::restore();
+        crate::ui::restore();
         match action {
             Ok(Action::Quit) => return Ok(()),
             Ok(Action::Open(path)) => {
@@ -5269,7 +5269,7 @@ pub fn dump(path: &str) -> String {
 
 /// Wrap width for rendered-markdown previews, from the terminal size.
 fn preview_text_width() -> usize {
-    let cols = crossterm::terminal::size().map(|(c, _)| c).unwrap_or(80);
+    let cols = crate::term::terminal::size().map(|(c, _)| c).unwrap_or(80);
     ((cols as usize * 58 / 100).saturating_sub(2)).max(20)
 }
 

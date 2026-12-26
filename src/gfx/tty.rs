@@ -1,5 +1,4 @@
-// The few system calls behind the query: no echo and no line buffering while the
-// terminal replies, reading with a deadline, and the window size in pixels.
+// The few system calls behind the query: reading with a deadline, and the window size in pixels.
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(super) use unix::{ask, cell_size};
@@ -8,35 +7,21 @@ pub(super) use windows::{ask, cell_size};
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod unix {
+    use crate::term::terminal;
     use std::ffi::{c_int, c_short, c_ulong, c_void};
-    use std::io::{self, Write};
+    use std::io::{self, IsTerminal, Write};
     use std::time::{Duration, Instant};
-
-    /// `struct termios`, opaque but for the local modes. Larger than the real
-    /// one on macOS (72 bytes) and Linux (60 bytes).
-    #[repr(C, align(8))]
-    #[derive(Clone, Copy)]
-    struct Termios([u8; 256]);
 
     #[cfg(target_os = "macos")]
     mod abi {
-        /// Offset of `c_lflag`, after three 8 byte flag words.
-        pub const LFLAG: usize = 24;
-        pub const ICANON: u32 = 0x100;
         pub const TIOCGWINSZ: std::ffi::c_ulong = 0x4008_7468;
         pub type Nfds = std::ffi::c_uint;
     }
     #[cfg(target_os = "linux")]
     mod abi {
-        /// Offset of `c_lflag`, after three 4 byte flag words.
-        pub const LFLAG: usize = 12;
-        pub const ICANON: u32 = 0x2;
         pub const TIOCGWINSZ: std::ffi::c_ulong = 0x5413;
         pub type Nfds = std::ffi::c_ulong;
     }
-    const ECHO: u32 = 0x8;
-    const TCSANOW: c_int = 0;
-    const TCSADRAIN: c_int = 1;
     const POLLIN: c_short = 0x1;
     const POLLHUP: c_short = 0x10;
 
@@ -57,41 +42,33 @@ mod unix {
     }
 
     unsafe extern "C" {
-        fn tcgetattr(fd: c_int, termios: *mut Termios) -> c_int;
-        fn tcsetattr(fd: c_int, actions: c_int, termios: *const Termios) -> c_int;
         fn poll(fds: *mut PollFd, count: abi::Nfds, timeout_ms: c_int) -> c_int;
         fn read(fd: c_int, buf: *mut c_void, count: usize) -> isize;
         fn ioctl(fd: c_int, request: c_ulong, ...) -> c_int;
     }
 
-    /// Restores the terminal however the query ends.
-    struct Restore(Termios);
+    /// Puts the terminal back however the query ends.
+    struct Restore {
+        ours: bool,
+    }
 
     impl Drop for Restore {
         fn drop(&mut self) {
-            // SAFETY: the struct is the one tcgetattr filled in.
-            unsafe { tcsetattr(0, TCSANOW, &self.0) };
+            if self.ours {
+                let _ = terminal::disable_raw_mode();
+            }
         }
     }
 
+    /// No echo and no line buffering while the terminal replies. Through `term`,
+    /// so that a signal arriving meanwhile still gives the shell its mode back.
     fn quiet() -> io::Result<Restore> {
-        let mut termios = Termios([0; 256]);
-        // SAFETY: the buffer is larger than the system's struct termios.
-        if unsafe { tcgetattr(0, &mut termios) } != 0 {
-            return Err(io::Error::last_os_error());
+        if !io::stdin().is_terminal() {
+            return Err(io::Error::other("stdin is not a terminal"));
         }
-        let restore = Restore(termios);
-        // Both flags sit in the low bytes of the (little endian) flag word.
-        let at = abi::LFLAG..abi::LFLAG + 4;
-        let mut word = [0; 4];
-        word.copy_from_slice(&termios.0[at.clone()]);
-        let flags = u32::from_le_bytes(word) & !(abi::ICANON | ECHO);
-        termios.0[at].copy_from_slice(&flags.to_le_bytes());
-        // SAFETY: a struct from tcgetattr with two flags cleared.
-        if unsafe { tcsetattr(0, TCSADRAIN, &termios) } != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(restore)
+        let ours = !terminal::is_raw();
+        terminal::enable_raw_mode()?;
+        Ok(Restore { ours })
     }
 
     /// Writes `query` and feeds the reply to `push` until it returns true.

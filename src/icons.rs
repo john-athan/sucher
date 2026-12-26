@@ -24,7 +24,7 @@
 // `theme::palette()`, so those keep tracking the active theme's roles.
 
 use crate::format::Format;
-use ratatui::style::Color;
+use crate::ui::style::Color;
 
 /// The Nerd Font glyph identifying a file, keyed on its lowercased extension with
 /// a [`Format`] fallback. PURE.

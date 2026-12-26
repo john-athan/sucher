@@ -5,13 +5,13 @@
 
 use crate::anim::{self, Anim, ease_out_cubic, zoom_rect};
 use crate::media::{self, Frame, ImagePane};
-use crossterm::event::{self, Event, KeyCode, KeyEventKind};
+use crate::term::event::{self, Event, KeyCode, KeyEventKind};
+use crate::ui::layout::{Constraint, Layout, Rect};
+use crate::ui::style::{Color, Style};
+use crate::ui::text::Line;
+use crate::ui::widgets::Paragraph;
+use crate::ui::{DefaultTerminal, Frame as RtFrame};
 use image::DynamicImage;
-use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Color, Style};
-use ratatui::text::Line;
-use ratatui::widgets::Paragraph;
-use ratatui::{DefaultTerminal, Frame as RtFrame};
 use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -84,9 +84,9 @@ fn run_pane(
     h: u32,
     open: Option<String>,
 ) -> io::Result<()> {
-    let mut term = ratatui::init();
+    let mut term = crate::ui::init();
     let res = main_loop(&mut term, &mut pane, &title, w, h, open.as_deref());
-    ratatui::restore();
+    crate::ui::restore();
     res
 }
 
@@ -129,7 +129,7 @@ fn main_loop(
                     if matches!(key.code, KeyCode::Char('q') | KeyCode::Esc | KeyCode::Left) {
                         // Full-view CLOSE: mirror the intro, shrinking the current
                         // frame back down, then exit (ADR 0006 D3). Teardown is
-                        // unchanged, `run_pane` still calls `ratatui::restore()`
+                        // unchanged, `run_pane` still calls `crate::ui::restore()`
                         // after we return. `animate = false` exits immediately.
                         if anim::enabled() {
                             zoom_out(term, pane, title, w, h)?;

@@ -11,7 +11,7 @@
 
 use crate::theme::Palette;
 use crate::toml::{self, Value};
-use ratatui::style::Color;
+use crate::ui::style::Color;
 use std::io::{IsTerminal, Read, Write};
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -412,11 +412,11 @@ fn query_osc11() -> Option<(u8, u8, u8)> {
 
     // Raw mode so the reply arrives byte-by-byte, not line-buffered. Restored on
     // every exit path by the guard.
-    crossterm::terminal::enable_raw_mode().ok()?;
+    crate::term::terminal::enable_raw_mode().ok()?;
     struct RawGuard;
     impl Drop for RawGuard {
         fn drop(&mut self) {
-            let _ = crossterm::terminal::disable_raw_mode();
+            let _ = crate::term::terminal::disable_raw_mode();
         }
     }
     let _guard = RawGuard;

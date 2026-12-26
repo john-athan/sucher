@@ -8,13 +8,13 @@
 // single frame (fast input-seek). There is NO audio.
 
 use crate::media::ImagePane;
+use crate::term::event::{self, Event, KeyCode, KeyEventKind};
+use crate::ui::layout::{Constraint, Layout};
+use crate::ui::style::{Color, Style};
+use crate::ui::widgets::Paragraph;
+use crate::ui::{DefaultTerminal, Frame};
 use crate::util;
-use crossterm::event::{self, Event, KeyCode, KeyEventKind};
 use image::{DynamicImage, RgbImage};
-use ratatui::layout::{Constraint, Layout};
-use ratatui::style::{Color, Style};
-use ratatui::widgets::Paragraph;
-use ratatui::{DefaultTerminal, Frame};
 use std::io::{BufReader, Read};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -128,7 +128,7 @@ fn scaled_dims(p: &Probe) -> (u32, u32) {
 }
 
 fn target_w() -> u32 {
-    match crossterm::terminal::window_size() {
+    match crate::term::terminal::window_size() {
         Ok(ws) if ws.width > 0 => ws.width as u32,
         Ok(ws) => ws.columns as u32 * 8,
         Err(_) => 800,
@@ -180,10 +180,10 @@ pub fn run(title: String, path: String) -> std::io::Result<()> {
     };
     app.show_static(); // instant first frame while the stream spins up
     app.start_play(); // auto-play on open
-    let mut term = ratatui::init();
+    let mut term = crate::ui::init();
     let res = app.main_loop(&mut term);
     app.stop_play();
-    ratatui::restore();
+    crate::ui::restore();
     res
 }
 

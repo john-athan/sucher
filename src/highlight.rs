@@ -19,7 +19,7 @@ pub enum TokenKind {
 }
 
 /// A run of text sharing one [`TokenKind`]. Named `Token` to avoid confusion
-/// with `ratatui::text::Span`, into which the UI converts these.
+/// with `crate::ui::text::Span`, into which the UI converts these.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Token {
     pub text: String,

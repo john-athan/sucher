@@ -14,7 +14,7 @@
 
 use crate::highlight;
 use crate::theme;
-use ratatui::style::Color;
+use crate::ui::style::Color;
 use std::fs;
 use std::io::Read;
 use std::path::Path;

@@ -50,6 +50,7 @@ mod query;
 mod search;
 mod sheet;
 mod svg;
+mod term;
 #[cfg(test)]
 mod testtmp;
 mod text;
@@ -58,6 +59,7 @@ mod toml;
 mod trash;
 mod tui;
 mod typeahead;
+mod ui;
 mod util;
 mod video;
 mod xlsx;

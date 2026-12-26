@@ -290,7 +290,7 @@ pub fn strip_control(s: &str) -> String {
 pub fn copy_to_clipboard(text: &str) -> Result<(), String> {
     let seq = osc52_sequence(text)?;
     // Straight to stdout with an explicit flush, and *not* through
-    // `crossterm::execute!` as the mouse-capture guard in `dir.rs` does. That
+    // `crate::term::execute!` as the mouse-capture guard in `dir.rs` does. That
     // macro exists to render crossterm's typed commands (`EnableMouseCapture`
     // and friends) into whatever the platform needs; OSC 52 has no such command,
     // so going through it would mean wrapping our own literal bytes in

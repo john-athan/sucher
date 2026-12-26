@@ -13,7 +13,7 @@
 // through dozens of render signatures for a value that never changes.
 
 use crate::highlight::TokenKind;
-use ratatui::style::Color;
+use crate::ui::style::Color;
 use std::sync::OnceLock;
 
 /// Every colour the UI can draw, as a flat record of `ratatui` colours.

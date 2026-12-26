@@ -8,7 +8,7 @@
 // `render_entry_list`), so non-repo output is byte-for-byte the pre-git render.
 
 use crate::theme;
-use ratatui::style::Color;
+use crate::ui::style::Color;
 use std::collections::HashMap;
 use std::path::Path;
 use std::process::Command;

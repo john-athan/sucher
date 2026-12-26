@@ -7,8 +7,8 @@
 // index map so the TOC can jump to the right row.
 
 use crate::cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
-use ratatui::style::{Color, Modifier, Style};
-use ratatui::text::{Line, Span};
+use crate::ui::style::{Color, Modifier, Style};
+use crate::ui::text::{Line, Span};
 
 const SKY: Color = Color::Rgb(125, 211, 252);
 const AMBER: Color = Color::Rgb(252, 211, 77);

@@ -5,12 +5,12 @@
 // neighbours prefetched. Falls back to `pdftotext` for the non-interactive dump.
 
 use crate::media::ImagePane;
+use crate::term::event::{self, Event, KeyCode, KeyEventKind};
+use crate::ui::layout::{Constraint, Layout};
+use crate::ui::style::{Color, Style};
+use crate::ui::widgets::Paragraph;
+use crate::ui::{DefaultTerminal, Frame};
 use crate::util;
-use crossterm::event::{self, Event, KeyCode, KeyEventKind};
-use ratatui::layout::{Constraint, Layout};
-use ratatui::style::{Color, Style};
-use ratatui::widgets::Paragraph;
-use ratatui::{DefaultTerminal, Frame};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io;
 use std::path::PathBuf;
@@ -28,7 +28,7 @@ type RenderMsg = (usize, Result<image::DynamicImage, String>);
 /// Target raster width in pixels: match the terminal's pixel width so we don't
 /// render at a fixed 150dpi and then throw most of it away downscaling.
 fn target_px_width() -> u32 {
-    match crossterm::terminal::window_size() {
+    match crate::term::terminal::window_size() {
         Ok(ws) if ws.width > 0 => (ws.width as u32).clamp(400, 1600),
         // pixel size unreported: estimate from columns (~8px/cell)
         Ok(ws) => (ws.columns as u32 * 8).clamp(400, 1600),
@@ -146,9 +146,9 @@ pub fn run(title: String, path: String) -> io::Result<()> {
     // installs each as it arrives. Rendering off-thread keeps input responsive
     // even on a slow first raster.
     app.show_current();
-    let mut term = ratatui::init();
+    let mut term = crate::ui::init();
     let res = app.main_loop(&mut term);
-    ratatui::restore();
+    crate::ui::restore();
     res
 }
 

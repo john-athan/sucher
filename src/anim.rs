@@ -13,8 +13,8 @@
 // config-less in-process `imgview`, honours `animate = false`) and an opt-in
 // frame-stats sink that proves the achieved emission FPS on exit.
 
-use ratatui::layout::Rect;
-use ratatui::style::Color;
+use crate::ui::layout::Rect;
+use crate::ui::style::Color;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 

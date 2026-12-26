@@ -40,8 +40,6 @@ lto = "thin"
 strip = true
 
 [dependencies]
-ratatui = "0.30"
-crossterm = "0.29"
 calamine = "0.40"
 # Only the codecs for the extensions `format.rs` sends to the image viewer.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "ico", "tiff"] }
@@ -75,7 +73,8 @@ rusqlite = { version = "0.44", features = ["bundled"], optional = true }
 name = "sucher"
 path = "src/main.rs"
 
-# Windows alone keeps the `trash` crate: its Recycle Bin is a COM interface.
-# macOS and Linux use `src/trash/`.
+# Windows alone keeps two crates, since its Recycle Bin is COM and its console
+# input its own API. macOS and Linux use `src/trash/` and `src/term/`.
 [target.'cfg(windows)'.dependencies]
+crossterm = "0.29"
 trash = "5"

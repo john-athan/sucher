@@ -8,14 +8,14 @@
 // resvg/usvg/tiny-skia are now that rasteriser.
 
 use crate::media::ImagePane;
+use crate::term::event::{self, Event, KeyCode, KeyEventKind};
 use crate::theme;
-use crossterm::event::{self, Event, KeyCode, KeyEventKind};
+use crate::ui::layout::{Constraint, Layout, Rect};
+use crate::ui::style::{Color, Style};
+use crate::ui::text::{Line, Span, Text};
+use crate::ui::widgets::{Block, Borders, Paragraph};
+use crate::ui::{DefaultTerminal, Frame};
 use image::DynamicImage;
-use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Color, Style};
-use ratatui::text::{Line, Span, Text};
-use ratatui::widgets::{Block, Borders, Paragraph};
-use ratatui::{DefaultTerminal, Frame};
 use resvg::{tiny_skia, usvg};
 use std::fs;
 use std::io;
@@ -120,9 +120,9 @@ pub fn run(title: String, path: String) -> io::Result<()> {
         offset: 0,
         text_h: 0,
     };
-    let mut term = ratatui::init();
+    let mut term = crate::ui::init();
     let res = app.main_loop(&mut term);
-    ratatui::restore();
+    crate::ui::restore();
     res
 }
 

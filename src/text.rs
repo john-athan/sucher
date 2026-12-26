@@ -9,13 +9,13 @@
 // tokenisation come from `highlight`, this module owns only presentation.
 
 use crate::highlight::{self, Syntax, Token};
+use crate::term::event::{self, Event, KeyCode, KeyEventKind};
 use crate::theme;
-use crossterm::event::{self, Event, KeyCode, KeyEventKind};
-use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Color, Style};
-use ratatui::text::{Line, Span, Text};
-use ratatui::widgets::{Block, Borders, Clear, Paragraph};
-use ratatui::{DefaultTerminal, Frame};
+use crate::ui::layout::{Constraint, Layout, Rect};
+use crate::ui::style::{Color, Style};
+use crate::ui::text::{Line, Span, Text};
+use crate::ui::widgets::{Block, Borders, Clear, Paragraph};
+use crate::ui::{DefaultTerminal, Frame};
 use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
@@ -77,9 +77,9 @@ pub fn run(title: String, path: String) -> io::Result<()> {
         match_set: std::collections::HashSet::new(),
         match_cur: 0,
     };
-    let mut term = ratatui::init();
+    let mut term = crate::ui::init();
     let res = app.main_loop(&mut term);
-    ratatui::restore();
+    crate::ui::restore();
     res
 }
 

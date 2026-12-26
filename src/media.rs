@@ -12,10 +12,10 @@
 // actual frame change and only while such a pane is on screen.
 
 use crate::gfx::{Picker, StatefulImage, StatefulProtocol};
+use crate::ui::Frame as RtFrame;
+use crate::ui::layout::Rect;
 use image::codecs::gif::GifDecoder;
 use image::{AnimationDecoder, DynamicImage, ImageDecoder};
-use ratatui::Frame as RtFrame;
-use ratatui::layout::Rect;
 use std::fs::File;
 use std::io::{self, BufReader};
 use std::path::Path;

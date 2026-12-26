@@ -2,9 +2,9 @@
 // it covers.
 
 use super::sixel;
+use crate::ui::style::Color;
 use image::imageops::FilterType;
 use image::{DynamicImage, ImageFormat};
-use ratatui::style::Color;
 use std::fmt::Write;
 use std::io::Cursor;
 

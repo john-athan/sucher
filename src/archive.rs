@@ -12,13 +12,13 @@
 // with sub-folders derived from path prefixes so archives that omit explicit
 // directory entries still browse correctly. `dump` (piped output) stays flat.
 
+use crate::term::event::{self, Event, KeyCode, KeyEventKind};
 use crate::theme;
-use crossterm::event::{self, Event, KeyCode, KeyEventKind};
-use ratatui::layout::{Constraint, Layout};
-use ratatui::style::{Modifier, Style};
-use ratatui::text::{Line, Span, Text};
-use ratatui::widgets::{Block, Borders, Paragraph};
-use ratatui::{DefaultTerminal, Frame};
+use crate::ui::layout::{Constraint, Layout};
+use crate::ui::style::{Modifier, Style};
+use crate::ui::text::{Line, Span, Text};
+use crate::ui::widgets::{Block, Borders, Paragraph};
+use crate::ui::{DefaultTerminal, Frame};
 use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
@@ -68,9 +68,9 @@ pub fn run(title: String, path: String) -> io::Result<()> {
         viewport_h: 0,
     };
     app.rebuild();
-    let mut term = ratatui::init();
+    let mut term = crate::ui::init();
     let res = app.main_loop(&mut term);
-    ratatui::restore();
+    crate::ui::restore();
     res
 }
 
