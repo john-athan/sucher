@@ -24,7 +24,7 @@ pub fn media(path: &str) -> Vec<PathBuf> {
 
 pub fn to_markdown(path: &str) -> Result<String, String> {
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
-    let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    let mut zip = crate::arc::ZipArchive::new(file).map_err(|e| e.to_string())?;
 
     // 1. Locate the OPF package via the mandatory META-INF/container.xml.
     let container = {

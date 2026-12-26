@@ -14,7 +14,7 @@ pub fn media(path: &str) -> Vec<std::path::PathBuf> {
 
 pub fn to_markdown(path: &str) -> Result<String, String> {
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
-    let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    let mut zip = crate::arc::ZipArchive::new(file).map_err(|e| e.to_string())?;
     let member = zip
         .by_name("word/document.xml")
         .map_err(|_| "not a docx (no word/document.xml)".to_string())?;

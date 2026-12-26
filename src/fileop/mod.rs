@@ -279,9 +279,9 @@ fn io_refusal(path: &Path, e: &io::Error) -> Refusal {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testtmp::TempDir;
     use std::fs::File;
     use std::io::Write;
-    use tempfile::TempDir;
 
     /// Create `rel` under `root` with `bytes` bytes of content, parents included.
     fn touch(root: &Path, rel: &str, bytes: usize) {

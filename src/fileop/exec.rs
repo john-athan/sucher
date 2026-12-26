@@ -981,9 +981,9 @@ fn raw_cross_device(_e: &io::Error) -> bool {
 mod tests {
     use super::*;
     use crate::fileop::plan::{Conflict, Op, PlanCtx, Source, plan};
+    use crate::testtmp::TempDir;
     use std::fs;
     use std::sync::Mutex;
-    use tempfile::TempDir;
 
     /// The trash seam, substituted. Records every path handed to it, together
     /// with the content that path still had at the moment of the call, which is

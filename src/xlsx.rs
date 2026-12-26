@@ -40,7 +40,7 @@ pub struct StreamBook {
 impl StreamBook {
     pub fn open(file: &str) -> Result<Self, String> {
         let f = File::open(file).map_err(|e| e.to_string())?;
-        let mut zip = zip::ZipArchive::new(f).map_err(|e| e.to_string())?;
+        let mut zip = crate::arc::ZipArchive::new(f).map_err(|e| e.to_string())?;
         let sheets = read_workbook_sheets(&mut zip)?;
         let sst = Arc::new(read_shared_strings(&mut zip));
         let mut book = StreamBook {
@@ -160,7 +160,9 @@ fn col_index(r: &[u8]) -> usize {
     n.saturating_sub(1)
 }
 
-fn read_workbook_sheets(zip: &mut zip::ZipArchive<File>) -> Result<Vec<(String, String)>, String> {
+fn read_workbook_sheets(
+    zip: &mut crate::arc::ZipArchive<File>,
+) -> Result<Vec<(String, String)>, String> {
     // workbook.xml: sheet name + r:id (document order)
     let wb = read_entry(zip, "xl/workbook.xml").ok_or("missing xl/workbook.xml (not an xlsx?)")?;
     let mut order: Vec<(String, String)> = Vec::new(); // (name, rId)
@@ -233,7 +235,7 @@ fn read_workbook_sheets(zip: &mut zip::ZipArchive<File>) -> Result<Vec<(String, 
     Ok(sheets)
 }
 
-fn read_shared_strings(zip: &mut zip::ZipArchive<File>) -> Vec<String> {
+fn read_shared_strings(zip: &mut crate::arc::ZipArchive<File>) -> Vec<String> {
     let Some(xml) = read_entry(zip, "xl/sharedStrings.xml") else {
         return Vec::new();
     };
@@ -275,7 +277,7 @@ fn read_shared_strings(zip: &mut zip::ZipArchive<File>) -> Vec<String> {
     out
 }
 
-fn read_entry(zip: &mut zip::ZipArchive<File>, name: &str) -> Option<String> {
+fn read_entry(zip: &mut crate::arc::ZipArchive<File>, name: &str) -> Option<String> {
     let f = zip.by_name(name).ok()?;
     // Bound the decompressed member (ADR 0009): a bomb planted in a metadata part
     // (sharedStrings.xml / workbook.xml) would otherwise inflate unbounded, and
@@ -299,7 +301,7 @@ pub fn preview_rows(
     max_cols: usize,
 ) -> Result<Vec<Vec<String>>, String> {
     let f = File::open(file).map_err(|e| e.to_string())?;
-    let mut zip = zip::ZipArchive::new(f).map_err(|e| e.to_string())?;
+    let mut zip = crate::arc::ZipArchive::new(f).map_err(|e| e.to_string())?;
     let sheets = read_workbook_sheets(&mut zip)?;
     let sst = read_shared_strings(&mut zip);
     // A crafted workbook may declare no usable sheets; never index blindly.
@@ -331,7 +333,7 @@ fn stream_sheet(
     stop: &Arc<AtomicBool>,
 ) {
     let Ok(f) = File::open(file) else { return };
-    let Ok(mut zip) = zip::ZipArchive::new(f) else {
+    let Ok(mut zip) = crate::arc::ZipArchive::new(f) else {
         return;
     };
     let Ok(entry) = zip.by_name(sheet_path) else {

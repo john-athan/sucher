@@ -36,7 +36,7 @@ pub fn run(title: String, path: String) -> std::io::Result<()> {
 /// is not a readable zip or carries no recognised preview part.
 pub fn preview_image(path: &str) -> Result<DynamicImage, String> {
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
-    let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    let mut zip = crate::arc::ZipArchive::new(file).map_err(|e| e.to_string())?;
     for part in PREVIEW_PARTS {
         if let Ok(f) = zip.by_name(part) {
             // The part comes from an untrusted package: bound the inflate and
@@ -63,10 +63,9 @@ mod tests {
         let dir = std::env::temp_dir();
         let path = dir.join(format!("sucher-keytest-{}-{tag}.key", std::process::id()));
         let file = std::fs::File::create(&path).unwrap();
-        let mut w = zip::ZipWriter::new(file);
+        let mut w = crate::arc::ZipWriter::new(file);
         for (name, bytes) in parts {
-            w.start_file(*name, zip::write::SimpleFileOptions::default())
-                .unwrap();
+            w.start_file(name);
             w.write_all(bytes).unwrap();
         }
         w.finish().unwrap();

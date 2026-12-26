@@ -235,7 +235,7 @@ mod tests {
 
     #[test]
     fn linked_image_is_found_beside_the_document() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = crate::testtmp::tempdir().unwrap();
         image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255]))
             .save(dir.path().join("red.png"))
             .unwrap();
@@ -245,7 +245,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn linked_device_is_not_read() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = crate::testtmp::tempdir().unwrap();
         assert_eq!(linked(dir.path(), "/dev/zero").0[3], 0);
     }
 

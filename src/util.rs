@@ -405,15 +405,11 @@ fn extract_zip_images(archive: &str, keep: impl Fn(&str) -> bool) -> Vec<PathBuf
     let Ok(file) = std::fs::File::open(archive) else {
         return Vec::new();
     };
-    let Ok(mut zip) = zip::ZipArchive::new(file) else {
+    let Ok(mut zip) = crate::arc::ZipArchive::new(file) else {
         return Vec::new();
     };
     let mut names: Vec<String> = (0..zip.len())
-        .filter_map(|i| {
-            zip.by_index_raw(i)
-                .ok()
-                .and_then(|f| f.name().ok().map(|n| n.into_owned()))
-        })
+        .filter_map(|i| zip.by_index_raw(i).ok().map(|f| f.name().into_owned()))
         .filter(|n| keep(n))
         .collect();
     names.sort();

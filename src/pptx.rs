@@ -19,16 +19,12 @@ pub fn media(path: &str) -> Vec<std::path::PathBuf> {
 
 pub fn to_markdown(path: &str) -> Result<String, String> {
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
-    let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    let mut zip = crate::arc::ZipArchive::new(file).map_err(|e| e.to_string())?;
 
     // Collect slide part names, then order them by their numeric suffix so
     // slide10 sorts after slide2 (lexical order would not).
     let mut slides: Vec<(u32, String)> = (0..zip.len())
-        .filter_map(|i| {
-            zip.by_index_raw(i)
-                .ok()
-                .and_then(|f| f.name().ok().map(|n| n.into_owned()))
-        })
+        .filter_map(|i| zip.by_index_raw(i).ok().map(|f| f.name().into_owned()))
         .filter_map(|name| slide_number(&name).map(|n| (n, name)))
         .collect();
     slides.sort_by_key(|(n, _)| *n);

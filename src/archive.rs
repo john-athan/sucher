@@ -174,19 +174,14 @@ pub fn entries(path: &str) -> Result<Vec<Entry>, String> {
 
 fn zip_entries(path: &str) -> Result<Vec<Entry>, String> {
     let file = fs::File::open(path).map_err(|e| e.to_string())?;
-    let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    let mut zip = crate::arc::ZipArchive::new(file).map_err(|e| e.to_string())?;
     let mut out = Vec::with_capacity(zip.len());
     for i in 0..zip.len() {
         // Raw: a listing needs no decompressor, so an entry packed with a method
         // this build lacks (bzip2, lzma) or encrypted is listed like any other.
         let f = zip.by_index_raw(i).map_err(|e| e.to_string())?;
         out.push(Entry {
-            // zip 9 refuses a name it cannot decode; list the entry anyway
-            // (lossily) rather than hide it or fail the whole listing.
-            name: f.name().map_or_else(
-                |_| String::from_utf8_lossy(f.name_raw()).into_owned(),
-                |n| n.into_owned(),
-            ),
+            name: f.name().into_owned(),
             size: f.size(),
             is_dir: f.is_dir(),
         });
@@ -195,7 +190,7 @@ fn zip_entries(path: &str) -> Result<Vec<Entry>, String> {
 }
 
 fn tar_entries<R: Read>(reader: io::Take<R>) -> Result<Vec<Entry>, String> {
-    let mut ar = tar::Archive::new(reader);
+    let mut ar = crate::arc::Archive::new(reader);
     let mut out = Vec::new();
     // A failing `entries()` means we could not start reading a tar at all (not a
     // tar / corrupt), propagate it so the bare-.gz path can fall back to a
@@ -238,8 +233,8 @@ fn tar_entries<R: Read>(reader: io::Take<R>) -> Result<Vec<Entry>, String> {
 /// inflate unbounded here; `take` stops the inflate at the cap and the tar reader
 /// then hits EOF, yielding a partial listing (see [`tar_entries`]) rather than
 /// OOM-ing. A bare `.gz` that is not a tar simply falls back to a single entry.
-fn gz_capped(f: fs::File) -> io::Take<flate2::read::GzDecoder<fs::File>> {
-    flate2::read::GzDecoder::new(f).take(crate::util::MAX_ARCHIVE_INFLATE as u64)
+fn gz_capped(f: fs::File) -> io::Take<crate::arc::GzDecoder<fs::File>> {
+    crate::arc::GzDecoder::new(f).take(crate::util::MAX_ARCHIVE_INFLATE as u64)
 }
 
 /// The single logical member of a bare `.gz`: `foo.txt.gz` → `foo.txt`. Size is

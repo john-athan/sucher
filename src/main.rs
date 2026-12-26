@@ -10,6 +10,7 @@
 // audio) print a metadata line rather than being force-rendered.
 
 mod anim;
+mod arc;
 mod archive;
 mod cfb;
 mod config;
@@ -45,6 +46,8 @@ mod query;
 mod search;
 mod sheet;
 mod svg;
+#[cfg(test)]
+mod testtmp;
 mod text;
 mod theme;
 mod toml;

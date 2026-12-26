@@ -24,6 +24,11 @@
 // library like any other unopenable file. The build never hard-fails on account
 // of either.
 
+// The same readers the program ships, compiled into the build script.
+#[allow(dead_code)]
+#[path = "src/arc/mod.rs"]
+mod arc;
+
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -123,6 +128,7 @@ fn main() {
     // not embedding succeeds. Must be emitted on every path.
     println!("cargo:rustc-check-cfg=cfg(pdfium_embedded)");
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=src/arc");
     println!("cargo:rerun-if-env-changed=SUCHER_PDFIUM_LIB");
     println!("cargo:rerun-if-env-changed=SUCHER_PDFIUM_NO_EMBED");
 
@@ -368,7 +374,7 @@ fn sha256(path: &Path) -> Option<String> {
 /// in step.
 fn extract_zip_member(zip: &Path, member: &str, dest: &Path) -> Result<(), String> {
     let f = std::fs::File::open(zip).map_err(|e| e.to_string())?;
-    let mut ar = zip::ZipArchive::new(f).map_err(|e| e.to_string())?;
+    let mut ar = arc::ZipArchive::new(f).map_err(|e| e.to_string())?;
     for i in 0..ar.len() {
         let mut entry = ar.by_index(i).map_err(|e| e.to_string())?;
         let matches = entry
@@ -387,8 +393,8 @@ fn extract_zip_member(zip: &Path, member: &str, dest: &Path) -> Result<(), Strin
 
 fn extract_member(tgz: &Path, member: &str, dest: &Path) -> Result<(), String> {
     let f = std::fs::File::open(tgz).map_err(|e| e.to_string())?;
-    let gz = flate2::read::GzDecoder::new(f);
-    let mut ar = tar::Archive::new(gz);
+    let gz = arc::GzDecoder::new(f);
+    let mut ar = arc::Archive::new(gz);
     for entry in ar.entries().map_err(|e| e.to_string())? {
         let mut entry = entry.map_err(|e| e.to_string())?;
         let path = entry.path().map_err(|e| e.to_string())?;
