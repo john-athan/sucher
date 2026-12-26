@@ -17,6 +17,12 @@ versioning while pre-1.0 (breaking changes may land in minor releases).
 - A `SIGTERM`, `SIGHUP`, `SIGINT` or `SIGQUIT` gives the terminal back instead of leaving it raw
 - A terminal that does not answer the graphics query no longer leaves echo off
 - A crafted `.msg` cannot collect more attachment bytes than the decode limit
+- Pasting with overwrite into the folder a file came from, or over a folder that holds it, no longer sends the file to the trash
+- A read-only folder copies with its contents, a name that is not UTF-8 keeps its bytes, and on Linux a very long name can be trashed
+- A small `.xlsx`, `.csv` or HTML file can no longer hang sucher or take gigabytes of memory, nor can deeply nested quotes
+- `&#27;` in markdown no longer puts a control byte on the terminal in piped output
+- A named pipe in the browser is no longer opened, which froze the screen
+- Closing the terminal window no longer aborts sucher
 
 ## [0.9.13] - 2026-12-24
 
