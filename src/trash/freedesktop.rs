@@ -195,10 +195,16 @@ fn move_into(src: &Path, trash: &Path, top: Option<&Path>) -> io::Result<PathBuf
     }
     let is_dir = src.symlink_metadata()?.is_dir();
     for n in 1..10_000u32 {
-        let mut candidate = name.to_os_string();
-        if n > 1 {
-            candidate.push(format!(".{n}"));
-        }
+        let suffix = if n > 1 {
+            format!(".{n}")
+        } else {
+            String::new()
+        };
+        // The record is the longest name made from it, and a file system stops
+        // at 255 bytes; the full original name is in the record itself.
+        let keep = name.len().min(255 - ".trashinfo".len() - suffix.len());
+        let mut candidate = OsStr::from_bytes(&name.as_bytes()[..keep]).to_os_string();
+        candidate.push(suffix);
         let mut info_name = candidate.clone();
         info_name.push(".trashinfo");
         let info_path = info.join(info_name);
@@ -351,6 +357,18 @@ mod tests {
         assert_eq!(read("x.2"), "orphan without a record");
         assert_eq!(read("x.3"), "second");
         assert!(!home.join("info/x.2.trashinfo").exists());
+    }
+
+    #[test]
+    fn a_name_as_long_as_the_file_system_takes_can_still_be_trashed() {
+        let s = Scratch::new("long");
+        let home = s.0.join("Trash");
+        let src = s.0.join("n".repeat(255));
+        for body in ["first", "second"] {
+            file(&src, body);
+            let there = place(&src, &home, &[], 1).unwrap();
+            assert_eq!(fs::read_to_string(there).unwrap(), body);
+        }
     }
 
     #[test]
