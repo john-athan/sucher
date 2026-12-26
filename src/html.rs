@@ -8,9 +8,7 @@
 // inline HTML literals; `to_markdown` is the thin IO wrapper. The reducer is
 // `pub(crate)` so sibling XHTML-based formats (epub) reuse it directly.
 
-use html5ever::parse_document;
-use html5ever::tendril::TendrilSink;
-use markup5ever_rcdom::{Handle, NodeData, RcDom};
+use crate::htmldom::{Node, NodeData};
 
 pub fn to_markdown(path: &str) -> Result<String, String> {
     // Byte-capped read (ADR 0009): a multi-GB HTML file is parsed merely by
@@ -25,26 +23,26 @@ pub fn to_markdown(path: &str) -> Result<String, String> {
 /// Reduce an HTML/XHTML document to markdown. PURE, no IO, so it is both
 /// unit-testable and reusable by other viewers whose payload is XHTML (epub).
 pub(crate) fn markdown_from_str(html: &str) -> String {
-    let dom = parse_document(RcDom::default(), Default::default()).one(html);
+    let dom = crate::htmldom::parse(html);
     let mut w = Writer::default();
-    w.block(&dom.document);
+    w.block(&dom);
     normalize(&w.out)
 }
 
 /// Lowercased tag name of an element node, else None.
-fn tag_of(node: &Handle) -> Option<String> {
+fn tag_of(node: &Node) -> Option<String> {
     match &node.data {
-        NodeData::Element { name, .. } => Some(str::to_ascii_lowercase(&name.local)),
+        NodeData::Element { name, .. } => Some(name.clone()),
         _ => None,
     }
 }
 
 /// An element attribute's value, case-insensitive on the name.
-fn attr(node: &Handle, key: &str) -> Option<String> {
+fn attr(node: &Node, key: &str) -> Option<String> {
     if let NodeData::Element { attrs, .. } = &node.data {
-        for a in attrs.borrow().iter() {
-            if str::eq_ignore_ascii_case(&a.name.local, key) {
-                return Some(a.value.to_string());
+        for a in attrs {
+            if a.name.eq_ignore_ascii_case(key) {
+                return Some(a.value.clone());
             }
         }
     }
@@ -125,15 +123,15 @@ impl Writer {
 
     /// Walk a container's children, buffering runs of inline content into a
     /// paragraph and flushing it whenever a block element intervenes.
-    fn block(&mut self, node: &Handle) {
+    fn block(&mut self, node: &Node) {
         if !self.enter() {
             return;
         }
         let mut para = String::new();
-        for child in node.children.borrow().iter() {
+        for child in node.children.iter() {
             match &child.data {
-                NodeData::Text { contents } => {
-                    let t = collapse_ws(&contents.borrow());
+                NodeData::Text(contents) => {
+                    let t = collapse_ws(contents);
                     if !t.trim().is_empty() {
                         para.push_str(&t);
                     }
@@ -166,7 +164,7 @@ impl Writer {
         para.clear();
     }
 
-    fn block_element(&mut self, tag: &str, node: &Handle) {
+    fn block_element(&mut self, tag: &str, node: &Node) {
         match tag {
             "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
                 let lvl = tag[1..].parse::<usize>().unwrap_or(1);
@@ -193,9 +191,9 @@ impl Writer {
     /// pre, blockquote, rules) are not inline and are skipped here, the block
     /// walker handles them, so this is safe to call on an `<li>` with a nested
     /// list.
-    fn inline(&self, node: &Handle) -> String {
+    fn inline(&self, node: &Node) -> String {
         let mut s = String::new();
-        for child in node.children.borrow().iter() {
+        for child in node.children.iter() {
             s.push_str(&self.inline_node(child));
         }
         s
@@ -204,9 +202,9 @@ impl Writer {
     /// Inline markdown for a single node, applying that node's own formatting
     /// (`<b>` → `**…**`, `<a>` → `[…](…)`). Shared by [`Self::inline`] and by the
     /// block walker when an inline element sits directly in a container.
-    fn inline_node(&self, child: &Handle) -> String {
+    fn inline_node(&self, child: &Node) -> String {
         match &child.data {
-            NodeData::Text { contents } => collapse_ws(&contents.borrow()),
+            NodeData::Text(contents) => collapse_ws(contents),
             NodeData::Element { .. } => {
                 if !self.enter() {
                     return String::new();
@@ -220,7 +218,7 @@ impl Writer {
         }
     }
 
-    fn inline_element(&self, tag: &str, child: &Handle) -> String {
+    fn inline_element(&self, tag: &str, child: &Node) -> String {
         match tag {
             _ if skip(tag) => String::new(),
             "ul" | "ol" | "table" | "pre" | "blockquote" | "hr" => String::new(),
@@ -252,10 +250,10 @@ impl Writer {
         }
     }
 
-    fn list(&mut self, node: &Handle, ordered: bool, depth: usize) {
+    fn list(&mut self, node: &Node, ordered: bool, depth: usize) {
         let indent = "  ".repeat(depth);
         let mut i = 1;
-        for child in node.children.borrow().iter() {
+        for child in node.children.iter() {
             if tag_of(child).as_deref() != Some("li") {
                 continue;
             }
@@ -271,7 +269,7 @@ impl Writer {
             // Block children that `inline` doesn't flatten (nested lists, tables,
             // code, quotes) are emitted after the item line so their content is
             // preserved rather than dropped. Nested lists indent one level.
-            for gc in child.children.borrow().iter() {
+            for gc in child.children.iter() {
                 match tag_of(gc).as_deref() {
                     Some("ul") => self.list(gc, false, depth + 1),
                     Some("ol") => self.list(gc, true, depth + 1),
@@ -287,7 +285,7 @@ impl Writer {
         }
     }
 
-    fn pre(&mut self, node: &Handle) {
+    fn pre(&mut self, node: &Node) {
         let text = raw_text(node, self.depth.get());
         let text = text.trim_matches('\n');
         self.out.push_str("```\n");
@@ -295,7 +293,7 @@ impl Writer {
         self.out.push_str("\n```\n\n");
     }
 
-    fn blockquote(&mut self, node: &Handle) {
+    fn blockquote(&mut self, node: &Node) {
         let mut sub = Writer::default();
         // Carry the recursion budget so deeply nested <blockquote> can't overflow
         // the stack by resetting the counter each level.
@@ -312,7 +310,7 @@ impl Writer {
         self.out.push('\n');
     }
 
-    fn table(&mut self, node: &Handle) {
+    fn table(&mut self, node: &Node) {
         let mut rows: Vec<Vec<String>> = Vec::new();
         self.collect_rows(node, &mut rows);
         if rows.is_empty() {
@@ -335,15 +333,15 @@ impl Writer {
 
     /// Recursively collect `<tr>` rows (through thead/tbody/tfoot), each row a
     /// list of cell texts with markdown table specials escaped.
-    fn collect_rows(&self, node: &Handle, rows: &mut Vec<Vec<String>>) {
+    fn collect_rows(&self, node: &Node, rows: &mut Vec<Vec<String>>) {
         if !self.enter() {
             return;
         }
-        for child in node.children.borrow().iter() {
+        for child in node.children.iter() {
             match tag_of(child).as_deref() {
                 Some("tr") => {
                     let mut cells = Vec::new();
-                    for c in child.children.borrow().iter() {
+                    for c in child.children.iter() {
                         if matches!(tag_of(c).as_deref(), Some("td") | Some("th")) {
                             cells
                                 .push(self.inline(c).trim().replace('|', "\\|").replace('\n', " "));
@@ -427,14 +425,14 @@ fn link_dest(url: &str) -> String {
 
 /// All descendant text with whitespace preserved (for `<pre>`), skipping
 /// non-content subtrees. Depth-guarded like the other walkers.
-fn raw_text(node: &Handle, depth: usize) -> String {
+fn raw_text(node: &Node, depth: usize) -> String {
     if depth >= MAX_DEPTH {
         return String::new();
     }
     let mut s = String::new();
-    for child in node.children.borrow().iter() {
+    for child in node.children.iter() {
         match &child.data {
-            NodeData::Text { contents } => s.push_str(&contents.borrow()),
+            NodeData::Text(contents) => s.push_str(contents),
             NodeData::Element { .. } if !skip(&tag_of(child).unwrap()) => {
                 s.push_str(&raw_text(child, depth + 1));
             }

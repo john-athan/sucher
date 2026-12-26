@@ -6,7 +6,7 @@
 // blockquote gutters and list indentation, and returns a logical->display
 // index map so the TOC can jump to the right row.
 
-use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
+use crate::cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 

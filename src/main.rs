@@ -13,6 +13,7 @@ mod anim;
 mod arc;
 mod archive;
 mod cfb;
+mod cmark;
 mod config;
 #[cfg(feature = "data")]
 mod data;
@@ -29,6 +30,7 @@ mod git;
 mod hex;
 mod highlight;
 mod html;
+mod htmldom;
 mod icons;
 mod imgview;
 mod ipynb;

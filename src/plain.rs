@@ -2,7 +2,7 @@
 // or with --plain. Emits the kitty text-sizing protocol for big headings when
 // the terminal supports it (runtime-probed), otherwise bold+color fallback.
 
-use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
+use crate::cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use std::env;
 use std::io::{self, IsTerminal, Read, Write};
 use std::process::Command;
