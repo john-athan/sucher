@@ -8,8 +8,8 @@
 // the slides, matching how docx.rs reduces a document. Embedded images aren't
 // inlined here, but `media()` extracts them for the viewer's image gallery.
 
-use quick_xml::events::Event;
-use quick_xml::reader::Reader;
+use crate::xml::Event;
+use crate::xml::Reader;
 
 /// Embedded raster images from a .pptx (`ppt/media/`), extracted to temp files
 /// for the viewer's image gallery. Empty when the deck has none.

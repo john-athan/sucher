@@ -93,7 +93,7 @@ real pixels where one is available.
 | HTML | `.html` `.htm` `.xhtml` | [`html5ever`](https://crates.io/crates/html5ever) DOM walk → markdown renderer |
 | Text / source | code, `.txt` `.log`, config files, extension-less UTF-8 text | syntax-highlighted text viewer (no soft-wrap; pan + search) |
 | Name-keyed types | `Dockerfile` (also `Dockerfile.dev`, `web.dockerfile`), `Makefile`, `.gitignore`, `.env` | recognised by file NAME rather than extension, then highlighted like any source file |
-| Spreadsheet | `.xlsx`, `.xlsm` | streaming reader (zip + quick-xml) on a worker thread |
+| Spreadsheet | `.xlsx`, `.xlsm` | streaming reader (own zip and XML readers) on a worker thread |
 | Spreadsheet | `.xls`, `.ods`, `.xlsb`, `.csv`, `.tsv` | [`calamine`](https://crates.io/crates/calamine) (eager); csv/tsv parsed into the grid |
 | Data (columnar) | `.parquet` `.pq` | **DuckDB**, loaded at runtime (`read_parquet`) |
 | Data (line JSON) | `.jsonl` `.ndjson` | DuckDB (`read_json_auto`) |
@@ -545,7 +545,7 @@ tui.rs         markdown TUI (scroll / TOC / search / clickable links)
 text.rs        source/plain-text TUI (highlight, no wrap, pan + search)
 plain.rs       one-shot markdown renderer (kitty text-sizing in pipe mode)
 sheet.rs       grid UI over a `Book` (eager calamine, streaming xlsx, or lazy data)
-xlsx.rs        background streaming .xlsx reader (zip + quick-xml), capped
+xlsx.rs        background streaming .xlsx reader (own zip and XML readers), capped
 data.rs        data files via DuckDB (Parquet/JSONL/DuckDB) + rusqlite (SQLite) + SQL prompt
 pdf.rs         pdfium page raster (poppler fallback) + prefetch/cache, sized to the display
 pdfium.rs      runtime-loaded pdfium service thread (one parse, resident doc)

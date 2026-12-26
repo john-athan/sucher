@@ -1,13 +1,13 @@
 // Streaming .xlsx reader for large workbooks.
 //
 // calamine materializes a whole sheet before returning, fatal for multi-
-// hundred-MB files. Here we stream <row> elements with quick-xml on a worker
+// hundred-MB files. Here we stream <row> elements with `crate::xml` on a worker
 // thread, appending to a shared buffer the UI reads live, and stop at a row
 // cap. Only the prefix of each (huge) sheet XML is decompressed, so opening is
 // fast regardless of total file size.
 
-use quick_xml::events::Event;
-use quick_xml::reader::Reader;
+use crate::xml::Event;
+use crate::xml::Reader;
 use std::fs::File;
 use std::io::{BufReader, Read};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -308,7 +308,7 @@ pub fn preview_rows(
     let sheet_path = sheets.first().ok_or("workbook has no sheets")?.1.clone();
     let entry = zip.by_name(&sheet_path).map_err(|e| e.to_string())?;
     // Cap the DECOMPRESSED sheet-XML bytes: a bomb inflates at most this much
-    // before quick-xml simply hits EOF on the truncated stream.
+    // before the reader simply hits EOF on the truncated stream.
     let bounded = entry.take(crate::util::MAX_DECODE_BYTES as u64);
 
     let mut rows: Vec<Vec<String>> = Vec::new();

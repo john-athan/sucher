@@ -47,7 +47,6 @@ calamine = "0.40"
 ratatui-image = { version = "12", default-features = false, features = ["crossterm"] }
 # Only the codecs for the extensions `format.rs` sends to the image viewer.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "ico", "tiff"] }
-quick-xml = "0.42"
 resvg = { version = "0.51", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "raster-images"] }
 # Recursive search (ADR 0007): ripgrep's own walker + line searcher.
 ignore = "0.4"

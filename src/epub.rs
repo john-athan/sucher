@@ -10,8 +10,8 @@
 // factored into PURE functions unit-tested against inline XML; `to_markdown` and
 // `media` are the thin zip-IO wrappers.
 
-use quick_xml::events::{BytesStart, Event};
-use quick_xml::reader::Reader;
+use crate::xml::Reader;
+use crate::xml::{BytesStart, Event};
 use std::collections::HashMap;
 use std::path::PathBuf;
 

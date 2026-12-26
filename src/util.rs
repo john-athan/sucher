@@ -2,7 +2,7 @@
 // list/preview, and the "no viewer" metadata line). Kept here so there is one
 // implementation rather than per-module copies that could drift.
 
-use quick_xml::events::{BytesRef, BytesText};
+use crate::xml::{BytesRef, BytesText};
 use std::io::{self, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -471,8 +471,8 @@ pub fn is_raster_name(name: &str) -> bool {
     .any(|e| n.ends_with(e))
 }
 
-/// Decode an XML `Text` event's bytes to a string. quick-xml (≥ 0.37) emits
-/// entity references as separate [`Event::GeneralRef`](quick_xml::events::Event)
+/// Decode an XML `Text` event's bytes to a string. the reader emits
+/// entity references as separate [`Event::GeneralRef`](crate::xml::Event)
 /// events, so a `Text` event never contains `&…;`, decoding is all that's
 /// needed here; see [`xml_ref`] for the entity side. Empty on a decode error.
 pub fn xml_text(t: &BytesText) -> String {
@@ -481,11 +481,11 @@ pub fn xml_text(t: &BytesText) -> String {
 
 /// Resolve an XML entity reference (`Event::GeneralRef`) to its text: the five
 /// predefined entities (`amp`/`lt`/`gt`/`quot`/`apos`) and numeric char refs
-/// (`#65`, `#x41`). We rebuild the `&name;` form and reuse quick-xml's own
+/// (`#65`, `#x41`). We rebuild the `&name;` form and reuse the reader's own
 /// unescaper so the mapping stays authoritative. Unknown entities → empty.
 pub fn xml_ref(r: &BytesRef) -> String {
     let name = r.as_ref();
-    quick_xml::escape::unescape(&format!("&{name};"))
+    crate::xml::unescape(&format!("&{name};"))
         .map(|c| c.into_owned())
         .unwrap_or_default()
 }

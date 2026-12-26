@@ -57,6 +57,7 @@ mod typeahead;
 mod util;
 mod video;
 mod xlsx;
+mod xml;
 
 use format::Format;
 use std::io::{self, IsTerminal};

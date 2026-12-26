@@ -3,8 +3,8 @@
 // (headings, bold/italic, lists, tables) so the existing markdown layout/TUI
 // renders it, no new UI needed.
 
-use quick_xml::events::{BytesStart, Event};
-use quick_xml::reader::Reader;
+use crate::xml::Reader;
+use crate::xml::{BytesStart, Event};
 
 /// Embedded raster images from a .docx (`word/media/`), extracted to temp files
 /// for the viewer's image gallery. Empty when the document has none.

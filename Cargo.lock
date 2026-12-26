@@ -2641,7 +2641,6 @@ dependencies = [
  "markup5ever_rcdom",
  "pdfium-render",
  "pulldown-cmark",
- "quick-xml",
  "ratatui",
  "ratatui-image",
  "resvg",
