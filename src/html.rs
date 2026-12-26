@@ -99,6 +99,9 @@ fn is_block(tag: &str) -> bool {
 /// the stack. Deeper subtrees are truncated, not rendered, honest degradation.
 const MAX_DEPTH: usize = 500;
 
+/// Cells up to which a table's short rows are padded out.
+const PADDED_CELLS: usize = 100_000;
+
 #[derive(Default)]
 struct Writer {
     out: String,
@@ -324,8 +327,13 @@ impl Writer {
         let header: Vec<String> = (0..ncols).map(|i| cell(&rows[0], i)).collect();
         self.out.push_str(&format!("| {} |\n", header.join(" | ")));
         self.out.push_str(&format!("|{}\n", " --- |".repeat(ncols)));
+        // Every row padded to the widest is rows times columns of output, far
+        // more than the page for one long row among many short ones. GFM takes
+        // short rows as they are, so past a size only the header is padded.
+        let pad = rows.len().saturating_mul(ncols) <= PADDED_CELLS;
         for row in &rows[1..] {
-            let cells: Vec<String> = (0..ncols).map(|i| cell(row, i)).collect();
+            let width = if pad { ncols } else { row.len() };
+            let cells: Vec<String> = (0..width).map(|i| cell(row, i)).collect();
             self.out.push_str(&format!("| {} |\n", cells.join(" | ")));
         }
         self.out.push('\n');
@@ -478,6 +486,19 @@ fn normalize(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{MAX_DEPTH, markdown_from_str};
+
+    #[test]
+    fn a_wide_row_does_not_widen_every_row_of_a_large_table() {
+        let n = 3000;
+        let html = format!(
+            "<table><tr>{}</tr>{}",
+            "<td>h".repeat(n),
+            "<tr><td>1</tr>".repeat(n)
+        );
+        let md = markdown_from_str(&html);
+        assert!(md.len() < 2 * html.len(), "{} bytes", md.len());
+        assert!(md.contains("\n| 1 |\n"), "rows are kept");
+    }
 
     const DOC: &str = r#"<!DOCTYPE html>
 <html><head><title>ignored</title><style>body{color:red}</style></head>
