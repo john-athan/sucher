@@ -20,6 +20,13 @@ use std::thread;
 // current sheet is held, switching sheets frees the previous one.
 pub const ROW_CAP: usize = 2_000_000;
 
+/// The columns Excel has. A reference past the last one is not a cell.
+const MAX_COLS: usize = 16_384;
+/// Cells of a loaded sheet, padding included, and the bytes of their text: a few
+/// hundred bytes of XML can otherwise ask for all the memory there is.
+const MAX_CELLS: usize = 20_000_000;
+const MAX_TEXT: usize = 256 * 1024 * 1024;
+
 #[derive(Default)]
 pub struct SheetData {
     pub rows: Vec<Vec<String>>,
@@ -152,7 +159,8 @@ fn col_index(r: &[u8]) -> usize {
     let mut n = 0usize;
     for &b in r {
         if b.is_ascii_alphabetic() {
-            n = n * 26 + (b.to_ascii_uppercase() - b'A' + 1) as usize;
+            let digit = (b.to_ascii_uppercase() - b'A' + 1) as usize;
+            n = n.saturating_mul(26).saturating_add(digit);
         } else {
             break;
         }
@@ -332,36 +340,34 @@ fn stream_sheet(
     data: &Arc<Mutex<SheetData>>,
     stop: &Arc<AtomicBool>,
 ) {
-    let Ok(f) = File::open(file) else { return };
-    let Ok(mut zip) = crate::arc::ZipArchive::new(f) else {
-        return;
-    };
-    let Ok(entry) = zip.by_name(sheet_path) else {
-        return;
-    };
+    let (mut cells, mut text) = (0usize, 0usize);
+    // A sheet that cannot be read is an empty one, and still has to end as
+    // loaded: `dump` waits for that.
+    if let Ok(f) = File::open(file)
+        && let Ok(mut zip) = crate::arc::ZipArchive::new(f)
+        && let Ok(entry) = zip.by_name(sheet_path)
+    {
+        parse_sheet_xml(
+            entry,
+            sst,
+            || stop.load(Ordering::Relaxed),
+            |row| {
+                cells += row.len().max(1);
+                text += row.iter().map(String::len).sum::<usize>();
+                let mut d = data.lock().unwrap();
+                d.ncols = d.ncols.max(row.len());
+                d.rows.push(row);
+                d.capped = d.rows.len() >= ROW_CAP || cells >= MAX_CELLS || text >= MAX_TEXT;
+                d.done = d.capped;
+                d.capped
+            },
+        );
+    }
 
-    parse_sheet_xml(
-        entry,
-        sst,
-        || stop.load(Ordering::Relaxed),
-        |row| {
-            let mut d = data.lock().unwrap();
-            d.ncols = d.ncols.max(row.len());
-            d.rows.push(row);
-            if d.rows.len() >= ROW_CAP {
-                d.capped = true;
-                d.done = true;
-                true
-            } else {
-                false
-            }
-        },
-    );
-
-    // Mark the sheet fully loaded only on a real end (EOF or the ROW_CAP stop),
-    // NOT when `parse_sheet_xml` returned because `stop` was set for a sheet
-    // switch, that sheet's data is being discarded, and flagging it `done` would
-    // misreport a partial, superseded load as complete (pre-refactor semantics).
+    // Mark the sheet fully loaded only on a real end (EOF or a cap), NOT when
+    // `parse_sheet_xml` returned because `stop` was set for a sheet switch, that
+    // sheet's data is being discarded, and flagging it `done` would misreport a
+    // partial, superseded load as complete (pre-refactor semantics).
     if !stop.load(Ordering::Relaxed)
         && let Ok(mut d) = data.lock()
     {
@@ -423,7 +429,7 @@ where
                     if let Some(r) = cref {
                         col = col_index(&r);
                     }
-                    while row.len() < col {
+                    while row.len() < col.min(MAX_COLS) {
                         row.push(String::new());
                     }
                     val.clear();
@@ -436,12 +442,12 @@ where
                 _ => {}
             },
             Ok(Event::Text(t)) => {
-                if in_v || in_t {
+                if (in_v || in_t) && val.len() < MAX_TEXT {
                     val.push_str(&crate::util::xml_text(&t));
                 }
             }
             Ok(Event::GeneralRef(r)) => {
-                if in_v || in_t {
+                if (in_v || in_t) && val.len() < MAX_TEXT {
                     val.push_str(&crate::util::xml_ref(&r));
                 }
             }
@@ -466,11 +472,13 @@ where
                         _ => val.clone(),
                     };
                     // col was set (or defaults to next); place and advance
-                    if row.len() <= col {
-                        row.resize(col + 1, String::new());
+                    if col < MAX_COLS {
+                        if row.len() <= col {
+                            row.resize(col + 1, String::new());
+                        }
+                        row[col] = resolved;
+                        col += 1;
                     }
-                    row[col] = resolved;
-                    col += 1;
                 }
                 "row" if on_row(std::mem::take(&mut row)) => {
                     return;
@@ -488,6 +496,39 @@ where
 mod tests {
     use super::*;
     use std::time::Instant;
+
+    fn loaded(sheet: &str) -> SheetData {
+        let data = Arc::new(Mutex::new(SheetData::default()));
+        let stop = Arc::new(AtomicBool::new(false));
+        let dir = crate::testtmp::TempDir::new().unwrap();
+        let path = dir.path().join("a.xlsx");
+        let mut zip = crate::arc::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        zip.start_file("s.xml");
+        std::io::Write::write_all(&mut zip, sheet.as_bytes()).unwrap();
+        std::fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
+        let name = if sheet.is_empty() {
+            "gone.xml"
+        } else {
+            "s.xml"
+        };
+        stream_sheet(path.to_str().unwrap(), name, &[], &data, &stop);
+        std::mem::take(&mut *data.lock().unwrap())
+    }
+
+    #[test]
+    fn a_missing_sheet_part_still_finishes_loading() {
+        assert!(loaded("").done);
+    }
+
+    #[test]
+    fn far_columns_cannot_ask_for_all_the_memory() {
+        let past = loaded("<row><c r=\"ZZZZZZZZZZZZZZZZ1\"><v>1</v></c></row>");
+        assert!(past.done && past.ncols <= MAX_COLS);
+        let last = "<row><c r=\"XFD1\"><v>1</v></c></row>".repeat(2000);
+        let wide = loaded(&last);
+        assert!(wide.done && wide.capped);
+        assert!(wide.rows.len() * MAX_COLS <= MAX_CELLS + MAX_COLS);
+    }
 
     // Benchmark against a large local workbook. Point SUCHER_BIG at a file:
     //   SUCHER_BIG=/path/big.xlsx cargo test --release big_xlsx -- --ignored --nocapture
