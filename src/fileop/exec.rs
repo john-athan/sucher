@@ -511,6 +511,14 @@ impl<'a> Exec<'a> {
         if fs::symlink_metadata(&step.dest).is_err() {
             return Ok(());
         }
+        // Trashing the destination must not take the source with it: a paste
+        // into the folder it came from, or a move over a folder that holds it.
+        if step.overwrite && !step.src.as_os_str().is_empty() && holds(&step.dest, &step.src) {
+            return Err(format!(
+                "{} is or holds what would be written there, so it was left alone",
+                step.dest.display()
+            ));
+        }
         if !step.overwrite {
             return Err(format!(
                 "{} exists now although it did not when the plan was made, so nothing was written",
@@ -764,6 +772,36 @@ impl<'a> Exec<'a> {
         // the user at Finder to restore it would invite them to undo their own
         // undo.
     }
+}
+
+/// Whether `dest` is the entry `src` names, or a folder above it. Compared by
+/// file identity, so another spelling of the path (a linked parent, another
+/// case on a volume that ignores it) is still recognised.
+fn holds(dest: &Path, src: &Path) -> bool {
+    let (Some(parent), Some(name)) = (src.parent(), src.file_name()) else {
+        return false;
+    };
+    let Ok(parent) = parent.canonicalize() else {
+        return false;
+    };
+    let Some(there) = identity(dest) else {
+        return false;
+    };
+    parent
+        .join(name)
+        .ancestors()
+        .any(|a| identity(a).as_ref() == Some(&there))
+}
+
+#[cfg(unix)]
+fn identity(path: &Path) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    path.symlink_metadata().ok().map(|m| (m.dev(), m.ino()))
+}
+
+#[cfg(not(unix))]
+fn identity(path: &Path) -> Option<PathBuf> {
+    path.canonicalize().ok()
 }
 
 /// Where a tree copy reports what it did.
@@ -1370,6 +1408,41 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn an_overwrite_never_trashes_what_it_is_about_to_read() {
+        let tmp = TempDir::new().expect("tempdir");
+        let dir = tmp.path().join("d");
+        let same = dir.join("a.txt");
+        let nested = dir.join("x/x");
+        write(&same, "only copy");
+        write(&nested, "inside");
+        // Pasting into the directory it came from, then toggling overwrite.
+        let onto_itself = copy_plan(
+            std::slice::from_ref(&same),
+            &dir,
+            &listing(&dir),
+            Conflict::Overwrite,
+        );
+        // Moving `d/x/x` up over `d/x`, which holds it.
+        let over_parent = resolve(
+            Op::Move {
+                sources: sources(std::slice::from_ref(&nested)),
+                dest: dir.clone(),
+            },
+            Path::new("/nowhere"),
+            &listing(&dir),
+            Conflict::Overwrite,
+        );
+        for plan in [onto_itself, over_parent] {
+            let trash = Recorder::new();
+            let driven = run(plan, &trash);
+            assert_eq!(driven.report.failures.len(), 1);
+            assert!(trash.paths().is_empty(), "{:?}", trash.paths());
+        }
+        assert_eq!(read(&same), "only copy");
+        assert_eq!(read(&nested), "inside");
     }
 
     #[test]
